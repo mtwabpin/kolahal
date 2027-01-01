@@ -88,6 +88,10 @@ internal object WebHold {
     /** What ends the process for each query that goes on in it, by the query's number. */
     private val watches = HashMap<Int, Runnable>()
 
+    /** Whether a query goes on in the process. */
+    @get:VisibleForTesting
+    val busy: Boolean get() = watches.isNotEmpty()
+
     /** The cards whose query the process is being ended for. */
     private val blamed = HashSet<Card>()
 

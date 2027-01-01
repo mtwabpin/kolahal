@@ -11,10 +11,19 @@ import androidx.work.Operation
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import com.mtwabpin.kolahal.data.LogContext
+import com.mtwabpin.kolahal.data.LogKind
+import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.Script
+import com.mtwabpin.kolahal.data.ScriptRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * The setups of plugins, as home starts and follows them ([PluginSetup] says when one is due, [SetupRun] does it).
@@ -41,34 +50,46 @@ internal object PluginSetups {
 
     /**
      * Finds out what the setup of [script] needs. A plugin from Get plugins whose files this phone doesn't know (it came
-     * back from a backup, say) gets them from the list, when that has the version installed. That may go online.
+     * back from a backup, say), or whose files weren't those in the list, gets them from the list, when that has the version
+     * installed. That may go online.
      */
     fun plan(context: Context, script: Script): Plan {
         val p = script.parsed
-        var state = PluginDataFiles.state(context, script.id)
+        val known = PluginDataFiles.state(context, script.id)
+        val wrong = PluginSetup.mismatched(p, known)
+        val asked = wrong || PluginSetup.unknown(p, known).isNotEmpty() || stale(context, script, known)
+        val listed = asked && relist(context, script, fresh = wrong)
+        if (wrong && !listed) return Plan(0, known.failed?.text)
+        val state = PluginDataFiles.state(context, script.id)
         PluginSetup.unknown(p, state).firstOrNull()?.let { file ->
-            listed(context, script)?.let { PluginDataFiles.want(context, script.id, it) }
-            state = PluginDataFiles.state(context, script.id)
-            PluginSetup.unknown(p, state).firstOrNull() ?: return@let
             return Plan(
                 0,
-                if (ScriptCatalog(context).installedFrom(script.name) == null) "$file isn't on this phone\nImport the plugin again with its data folder"
-                else "$file isn't in the plugin list\nUpdate the plugin, or check your internet connection",
+                if (ScriptCatalog(context).installedFrom(script.name) == null) "$file $IMPORT"
+                else "$file isn't in the plugin list\n${PluginSetup.MISMATCH_HINT}",
             )
         }
         val missing = PluginDataFiles.missing(context, script.id, state.wanted.filter { it.name in p.data })
-        missing.firstOrNull { it.url == null }?.let { return Plan(0, "${it.name} isn't on this phone\nImport the plugin again with its data folder") }
+        missing.firstOrNull { it.url == null }?.let { return Plan(0, "${it.name} $IMPORT") }
         return Plan(missing.sumOf { it.size })
     }
 
-    /** The data files that the list has for the version of [script] that is installed, or null. */
-    private fun listed(context: Context, script: Script): List<DataFile>? {
+    private const val IMPORT = "isn't on this phone\nImport the plugin again, as a zip with its data folder"
+
+    private fun stale(context: Context, script: Script, state: SetupState): Boolean =
+        state.of != null && PluginSetup.stale(state, ScriptCatalog(context).origin(script.name)?.sha256)
+
+    /**
+     * Takes the data files that the list has for the version of [script] that is installed. [fresh]: not from the list as it is
+     * kept. Returns whether it has that version.
+     */
+    private fun relist(context: Context, script: Script, fresh: Boolean): Boolean {
         val catalog = ScriptCatalog(context)
-        val origin = catalog.origin(script.name) ?: return null
-        val source = catalog.sources().firstOrNull { it.name == origin.source } ?: return null
+        val origin = catalog.origin(script.name) ?: return false
+        val source = catalog.sources().firstOrNull { it.name == origin.source } ?: return false
         fun find(entries: List<ScriptCatalog.Entry>?) = entries?.firstOrNull { it.name == script.name && it.stamp == origin.sha256 }
-        val entry = find(catalog.cached(source)) ?: find(catalog.listing(source, refresh = true).entries) ?: return null
-        return catalog.dataFiles(entry)
+        val entry = (if (fresh) null else find(catalog.cached(source))) ?: find(catalog.listing(source, refresh = true).entries) ?: return false
+        PluginDataFiles.want(context, script.id, catalog.dataFiles(entry), of = entry.stamp)
+        return true
     }
 
     /**
@@ -117,11 +138,15 @@ internal object PluginSetups {
         else -> Now.WORKING
     }
 
-    /** Whether a setup of the plugin [id] is on or waits. */
-    suspend fun goesOn(context: Context, id: Long): Boolean = now(now(context, id).first()) != Now.NONE
+    /** Whether a setup of the plugin [id] is on or waits. One that waits for a network that costs nothing doesn't count: you may start it now. */
+    suspend fun goesOn(context: Context, id: Long): Boolean = now(context, id).first().let { works ->
+        now(works) == Now.WORKING || now(works) == Now.WAITING && works.none { !it.state.isFinished && it.constraints.requiredNetworkType == NetworkType.UNMETERED }
+    }
 
     /**
-     * Starts the setup of [script] when it is due and it was set up before ([PluginSetup.byItself]): after an update.
+     * Starts the setup of [script] when it is due and starts by itself ([PluginSetup.byItself]): after an update.
+     * One whose files may not be those in the list asks the list first ([renew]). One that keeps ending with its process is said
+     * once in the log.
      * One of a plugin that was switched off is stopped. For [ScriptScheduler.sync], which every change of a plugin and each start of Kolahal calls.
      */
     fun sync(context: Context, script: Script) {
@@ -131,6 +156,79 @@ internal object PluginSetups {
             cancel(context, script.id)
             return
         }
-        if (PluginSetup.byItself(p, PluginDataFiles.state(context, script.id), System.currentTimeMillis())) start(context, script, asked = false)
+        val state = PluginDataFiles.state(context, script.id)
+        val now = PluginSetup.byItself(p, state, System.currentTimeMillis())
+        if (PluginSetup.toSay(p, state)) sayDied(context.applicationContext, script)
+        if (stale(context, script, state) || now && PluginSetup.mismatched(p, state)) renew(context.applicationContext, script.id)
+        else if (now) start(context, script, asked = false)
+    }
+
+    private val later = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** The plugins whose files are asked for now. */
+    private val renewing: MutableSet<Long> = ConcurrentHashMap.newKeySet()
+
+    /** Asks the list for the data files of the plugin [id] again, and then starts its setup. While it is being installed, this waits for the end of that. */
+    private fun renew(context: Context, id: Long) {
+        if (!renewing.add(id)) return
+        later.launch {
+            try {
+                delay(INSTALL_MS.milliseconds)
+                val script = ScriptRepository.get(context).byId(id)?.takeIf { it.enabled } ?: return@launch
+                if (renewed(context, script) && PluginSetup.byItself(script.parsed, PluginDataFiles.state(context, id), System.currentTimeMillis())) start(context, script, asked = false)
+            } catch (_: Exception) {
+                // The next start of Kolahal asks again.
+            } finally {
+                renewing -= id
+            }
+        }
+    }
+
+    /**
+     * Asks the list, if the files known of [script] may not be those in it. False when the list hasn't the version installed any
+     * more: the files known would only be the wrong ones again, so nothing is downloaded, and the list is asked again later.
+     */
+    internal fun renewed(context: Context, script: Script): Boolean {
+        val state = PluginDataFiles.state(context, script.id)
+        val wrong = PluginSetup.mismatched(script.parsed, state)
+        if (!wrong && !stale(context, script, state) || relist(context, script, fresh = wrong)) return true
+        if (wrong) PluginDataFiles.stillFailed(context, script.id)
+        return false
+    }
+
+    /** Says once in the log that the setup of [script] keeps ending with its process, when none goes on or waits. */
+    private fun sayDied(context: Context, script: Script) {
+        later.launch {
+            runCatching {
+                if (now(now(context, script.id).first()) != Now.NONE) return@launch
+                val p = script.parsed
+                val state = PluginDataFiles.state(context, script.id)
+                if (!PluginSetup.toSay(p, state) || !PluginDataFiles.say(context, script.id, PluginSetup.stamp(p, state))) return@launch
+                val blocked = PluginSetup.blocked(p, state)
+                val command = "gui ${script.name}"
+                LogRepository.get(context).add(
+                    LogKind.ERROR, PluginSetup.died(p.title ?: script.name, script.name, blocked), script.name,
+                    if (blocked) LogContext.of(LogContext.SCRIPT to script.name, LogContext.COMMAND to command, LogContext.COPY to command)
+                    else LogContext.of(LogContext.SCRIPT to script.name),
+                )
+            }
+        }
+    }
+
+    /** Longer than it takes to store a plugin and what files it has. */
+    private const val INSTALL_MS = 5_000L
+
+    /**
+     * What the log says after an update by itself of a plugin that ran before and now waits for its first setup, with the command
+     * that Copy gives. Null when it doesn't, or when that downloads so little that it is done in a moment.
+     */
+    fun waits(context: Context, script: Script): Pair<String, LogContext>? {
+        val state = PluginDataFiles.state(context, script.id)
+        if (!script.enabled || !state.auto || !PluginSetup.blocked(script.parsed, state)) return null
+        val bytes = PluginDataFiles.missing(context, script.id, state.wanted.filter { it.name in script.parsed.data }).sumOf { it.size }
+        if (bytes < PluginSetup.ASKS_FROM) return null
+        val command = "gui ${script.name}"
+        return "${script.parsed.title ?: script.name} needs ${PluginData.bytes(bytes)} of data\nIt runs again once that is downloaded, on a network that isn't metered\n'$command' sets it up now" to
+            LogContext.of(LogContext.COMMAND to command, LogContext.COPY to command)
     }
 }

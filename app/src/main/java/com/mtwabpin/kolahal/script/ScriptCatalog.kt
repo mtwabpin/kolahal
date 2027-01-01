@@ -459,6 +459,8 @@ class ScriptCatalog(private val context: Context) {
         ) throw IllegalStateException("${e.name} needs Kolahal ${ScriptMeta.requires(code)}")
         val existing = repo.byName(e.name)
         val installed = Origin(e.stamp, code, e.source, PluginModules.texts(files, e.lang), PluginPack.sumsOf(files))
+        val setup = existing?.let { PluginDataFiles.state(context, it.id) }
+        val ran = existing != null && setup != null && PluginSetup.ran(existing.parsed, setup, existing.enabled)
         val script = if (existing == null) {
             ScriptNames.clash(context, e.name)?.let { throw IllegalStateException(it) }
             changing(e.name, installed) { repo.create(e.name, e.lang, code, enabled = false, serviceSeen = serviceSeen, files = files) }.also { s ->
@@ -479,13 +481,14 @@ class ScriptCatalog(private val context: Context) {
             if (origin.edited(existing) && !replace) throw IllegalStateException("you edited ${e.name}; replace it to install this version")
             // Read before the code changes, so the update doesn't switch it off to ask again.
             serviceSeen?.let { repo.setServiceSeen(existing.id, it) }
+            if (ran && setup != null && PluginSetup.blocked(ScriptMeta.parse(code), setup)) PluginDataFiles.expect(context, existing.id, origin.sha256)
             changing(e.name, installed) { repo.saveCode(existing.id, code, files = files) }
             repo.followSuggested(existing.id, origin.code, code)
             existing
         }
         return repo.byId(script.id)!!.also {
             // Its setup downloads them. Before the timers are set, which starts the setup that an update needs.
-            PluginDataFiles.want(context, it.id, dataFiles(e))
+            PluginDataFiles.want(context, it.id, dataFiles(e), of = e.stamp, auto = ran && PluginSetup.needed(it.parsed))
             ScriptScheduler.sync(context, it)
             // A script left off asks for its secrets when it is switched on.
             if (it.enabled) ScriptAccess.askForSecrets(context, it)

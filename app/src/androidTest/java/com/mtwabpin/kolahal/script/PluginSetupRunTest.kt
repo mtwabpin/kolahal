@@ -4,9 +4,11 @@ package com.mtwabpin.kolahal.script
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.workDataOf
+import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
+import com.mtwabpin.kolahal.waitUntil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
@@ -19,8 +21,12 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.concurrent.thread
 
 /**
  * A plugin's setup ([SetupRun]) and the data database it makes ([PluginDataFiles], [RunDb]), run in this process: both languages fill
@@ -75,7 +81,7 @@ class PluginSetupRunTest {
     private fun publish(script: Script, text: String, hash: String = sha(text.toByteArray()), name: String = "words.json") {
         val url = "https://example.com/$hash"
         web[url] = text.toByteArray()
-        PluginDataFiles.reader = { web.getValue(it).inputStream() }
+        PluginDataFiles.reader = { from, _ -> PluginDataFiles.Reply(web.getValue(from).inputStream(), 0) }
         PluginDataFiles.want(app, script.id, listOf(DataFile(name, text.toByteArray().size.toLong(), hash, url)))
     }
 
@@ -203,7 +209,7 @@ class PluginSetupRunTest {
         val s = plugin()
         publish(s, words, hash = "a".repeat(64))
         assertFalse(setUp(s))
-        assertEquals("words.json doesn't match the plugin list", state(s).failed?.text)
+        assertEquals("words.json doesn't match the plugin list\nUpdate the plugin, or check your internet connection", state(s).failed?.text)
         assertEquals("nothing of it stays", 0L, PluginDataFiles.bytes(app, s.id))
         assertTrue(scripts.notSetUp(s))
     }
@@ -276,6 +282,352 @@ class PluginSetupRunTest {
         assertTrue(scripts.notSetUp(s))
     }
 
+    /** The plugin's own database and `data` apart: a run in the middle of a transaction and a setup don't wait for each other. */
+    @Test
+    fun aRunThatWritesDoesntHoldUpASetup() {
+        val s = plugin()
+        publish(s, words)
+        assertTrue(setUp(s))
+        val normal = db(s)
+        val setup = setupDb(s)
+        try {
+            normal.exec("CREATE TABLE mine (a)", emptyList(), pad = false)
+            normal.begin()
+            normal.exec("INSERT INTO mine VALUES (1)", emptyList(), pad = false)
+            val began = System.nanoTime()
+            setup.exec("CREATE TABLE data.words (id INTEGER PRIMARY KEY, word)", emptyList(), pad = false)
+            assertEquals(2L, setup.load("INSERT INTO data.words VALUES (?, ?)", 2) { take ->
+                take(listOf(1L, "a"))
+                take(listOf(2L, "b"))
+                2
+            })
+            setup.exec("CREATE INDEX data.by_word ON words (word)", emptyList(), pad = false)
+            assertTrue("it waited", TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - began) < 2_000)
+            normal.commit()
+            // One that reads the plugin's own tables finds them, though the connection before had none.
+            setup.exec("INSERT INTO data.words SELECT a + 10, 'mine' FROM mine", emptyList(), pad = false)
+            setup.exec("DELETE FROM data.words WHERE id IN mine", emptyList(), pad = false)
+            assertEquals("2 11", setup.query("SELECT group_concat(id, ' ') AS ids FROM (SELECT id FROM data.words ORDER BY id)", emptyList(), pad = false).single()["ids"])
+            setup.exec("INSERT INTO mine VALUES (2)", emptyList(), pad = false)
+        } finally {
+            setup.close()
+            normal.close()
+            PluginDataFiles.dropBuilding(app, s.id)
+        }
+        assertGives("2", run(s, """return tostring(db.query("SELECT count(*) AS n FROM mine")[1].n)"""))
+        assertGives("2", run(s, count))
+    }
+
+    /** Somebody reads the plugin's database for longer than Android waits by itself: the commit waits, and nothing fails. */
+    @Test
+    fun aSlowReaderOnlyDelaysAWrite() {
+        val s = plugin()
+        val writes = db(s)
+        try {
+            writes.exec("CREATE TABLE mine (a)", emptyList(), pad = false)
+            val reads = PluginDb.open(PluginDb.file(app, s.id), readOnly = true)
+            // Android begins no transaction that only reads on every version. SQLite does so for a savepoint.
+            reads.execSQL("SAVEPOINT slow")
+            reads.rawQuery("SELECT count(*) FROM mine", null).use { it.moveToFirst() }
+            val end = thread {
+                Thread.sleep(4_000)
+                reads.execSQL("RELEASE slow")
+                reads.close()
+            }
+            val began = System.nanoTime()
+            writes.exec("INSERT INTO mine VALUES (1)", emptyList(), pad = false)
+            assertTrue("it didn't wait", TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - began) > 2_500)
+            end.join()
+            assertEquals(1L, writes.query("SELECT count(*) AS n FROM mine", emptyList(), pad = false).single()["n"])
+        } finally {
+            writes.close()
+        }
+    }
+
+    private fun db(s: Script) = RunDb(app, s.id, { true }, { 20_000 }, RunData(PluginDataFiles.database(app, s.id), writes = false))
+    private fun setupDb(s: Script) = RunDb(app, s.id, { true }, { 20_000 }, RunData(PluginDataFiles.building(app, s.id), writes = true))
+
+    /** A run's process ended while it changed the database: a page can read it all the same, as it was before that change. */
+    @Test
+    fun aJournalLeftBehindKeepsNobodyFromReading() {
+        val s = plugin()
+        db(s).run {
+            exec("CREATE TABLE mine (a, b)", emptyList(), pad = false)
+            batch("INSERT INTO mine VALUES (?, ?)", List(2_000) { listOf(1L, "x".repeat(500)) }, pad = false)
+            close()
+        }
+        val file = PluginDb.file(app, s.id)
+        val journal = File(file.path + "-journal")
+        val left = PluginDb.open(file, "TRUNCATE").use { db ->
+            // With so little memory, a part of the change is in the file before its end.
+            db.rawQuery("PRAGMA cache_size = 5", null).use { it.moveToFirst() }
+            db.beginTransactionNonExclusive()
+            db.execSQL("UPDATE mine SET a = 2, b = b || 'y'")
+            val copies = file.readBytes() to journal.readBytes()
+            db.endTransaction()
+            copies
+        }
+        file.writeBytes(left.first)
+        journal.writeBytes(left.second)
+        val plain = runCatching { PluginDb.open(file, readOnly = true).use { db -> db.rawQuery("SELECT sum(a) FROM mine", null).use { it.moveToFirst() } } }
+        assertTrue("the test left no journal: $plain", plain.isFailure)
+        for (data in listOf(RunData(PluginDataFiles.database(app, s.id), writes = false), null)) {
+            file.writeBytes(left.first)
+            journal.writeBytes(left.second)
+            val page = RunDb(app, s.id, { true }, { 20_000 }, data, readOnly = true)
+            try {
+                assertEquals(2_000L, page.query("SELECT sum(a) AS n FROM mine", emptyList(), pad = false).single()["n"])
+                assertFalse("a page leaves the journal as it is", RunDb.isWal(file))
+            } finally {
+                page.close()
+            }
+        }
+    }
+
+    /** A statement that would go on for ever ends with the setup that is canceled. */
+    @Test
+    fun cancelStopsALongStatement() {
+        val s = plugin(luaSetup.replace("log(\"loaded \" .. n)", "setup.step(\"Counting\")\ndb.exec([[$ENDLESS]])"))
+        publish(s, words)
+        runBlocking(Dispatchers.IO) {
+            assertTrue(part(s, SetupRun.FILES))
+            val job = launch { part(s, SetupRun.CODE) }
+            repeat(100) { if (PluginDataFiles.step(app, s.id)?.text != "Counting") delay(100) }
+            delay(500)
+            assertEquals("Counting", PluginDataFiles.step(app, s.id)?.text)
+            val began = System.nanoTime()
+            job.cancelAndJoin()
+            assertTrue("it went on", TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - began) < 5_000)
+        }
+        assertNull("that is no failure", state(s).failed)
+        assertFalse(PluginDataFiles.building(app, s.id).exists())
+    }
+
+    /** While a statement of a setup sorts a table, it may use more memory than the plugin's code may. */
+    @Test
+    fun aSetupsStatementMayUseMoreMemory() {
+        val s = plugin()
+        val host = HostApi(app, s.name, s.id, notifyEnabled = false, dataNames = s.parsed.data, setup = SetupSteps {})
+        PluginDataFiles.begin(app, s.id)
+        val used = AtomicLong()
+        val before = LogRepository.get(app).maxId()
+        fun said() = LogRepository.get(app).recent(50).filter { it.id > before && it.source == s.name }.map { it.text }
+        try {
+            RunWatchdog(host, 60_000, 128, heap = used::get).use {
+                val statement = thread { runCatching { host.dbExec(ENDLESS, null, pad = false) } }
+                waitUntil("the statement goes on") { host.fillsData }
+                used.set(300L * 1024 * 1024)
+                Thread.sleep(500)
+                assertEquals(emptyList<String>(), said())
+                host.stopStatement()
+                statement.join()
+                waitUntil("nothing said once it has ended") { said().isNotEmpty() }
+            }
+            assertEquals(listOf("${s.name}: used over 128 MB, killed plugin process"), said())
+        } finally {
+            host.finish()
+            LogRepository.get(app).recent(50).filter { it.id > before && it.source == s.name }.forEach { LogRepository.get(app).delete(it.id) }
+        }
+    }
+
+    /** Android's own SQLite sorts outside of what QuickJS limits, so a setup in JavaScript is watched while a statement goes on. */
+    @Test
+    fun aSetupWithoutALimitOfItsOwnIsWatchedDuringAStatement() {
+        val s = plugin(jsSetup, ScriptLang.JS)
+        val host = HostApi(app, s.name, s.id, notifyEnabled = false, dataNames = s.parsed.data, setup = SetupSteps {})
+        PluginDataFiles.begin(app, s.id)
+        val used = AtomicLong()
+        val before = LogRepository.get(app).maxId()
+        fun said() = LogRepository.get(app).recent(50).filter { it.id > before && it.source == s.name }.map { it.text }
+        try {
+            RunWatchdog(host, 60_000, null, heap = used::get).use {
+                used.set(600L * 1024 * 1024)
+                Thread.sleep(500)
+                assertEquals("its own code has another limit", emptyList<String>(), said())
+                val statement = thread { runCatching { host.dbExec(ENDLESS, null, pad = false) } }
+                waitUntil("nothing said") { said().isNotEmpty() }
+                host.stopStatement()
+                statement.join()
+            }
+            assertEquals(listOf("${s.name}: used over 512 MB, killed plugin process"), said())
+        } finally {
+            host.finish()
+            LogRepository.get(app).recent(50).filter { it.id > before && it.source == s.name }.forEach { LogRepository.get(app).delete(it.id) }
+        }
+    }
+
+    /** Undo of an update whose setup has ended: the data from before is back, and nothing is due. */
+    @Test
+    fun undoOfAnUpdateBringsTheOldDataBack() {
+        val s = plugin()
+        publish(s, words)
+        assertTrue(setUp(s))
+        val was = state(s)
+        val old = PluginDataFiles.keepOld(app, s.id)!!
+        publish(s, """[{"id":7}]""")
+        assertTrue(setUp(s))
+        assertGives("1", run(s, count))
+        val database = PluginDataFiles.database(app, s.id)
+        assertEquals("the phone counts only what is in use", database.length() + 10, PluginDataFiles.bytes(app, s.id))
+
+        assertTrue(PluginDataFiles.putOld(app, s.id, old))
+        assertEquals(was, state(s))
+        assertFalse(PluginSetup.due(s.parsed, state(s)))
+        assertGives("2", run(s, count))
+        assertGives(words, run(s, """return db.read("words.json")"""))
+        assertFalse("only once", PluginDataFiles.putOld(app, s.id, old))
+        assertGives("2", run(s, count))
+    }
+
+    /** Undo while the newer version's setup waits or goes on: the data is still in use, and that setup counts for nothing. */
+    @Test
+    fun undoBeforeTheSetupEndedLeavesTheDataInUse() {
+        val s = plugin()
+        publish(s, words)
+        assertTrue(setUp(s))
+        val was = state(s)
+        val old = PluginDataFiles.keepOld(app, s.id)!!
+        publish(s, """[{"id":7}]""")
+        val newer = state(s)
+        val stamp = PluginSetup.stamp(s.parsed, newer)
+        val setup = PluginDataFiles.begin(app, s.id)
+        assertTrue(PluginDataFiles.putOld(app, s.id, old))
+        assertTrue("it ended all the same", runCatching { PluginDataFiles.finish(app, s.id, setup, stamp, newer.wanted) }.isFailure)
+        assertFalse(PluginDataFiles.failed(app, s.id, setup, stamp, "no"))
+        assertEquals(was, state(s))
+        assertGives("2", run(s, count))
+    }
+
+    /** Two updates in a row: Undo is of the second, also when the first one's setup never ended. */
+    @Test
+    fun undoIsOfTheLastUpdate() {
+        val s = plugin()
+        publish(s, words)
+        assertTrue(setUp(s))
+        val first = PluginDataFiles.keepOld(app, s.id)!!
+        publish(s, """[{"id":7}]""")
+        val between = state(s)
+        val second = PluginDataFiles.keepOld(app, s.id)!!
+        publish(s, """[{"id":7},{"id":8},{"id":9}]""")
+        assertTrue(setUp(s))
+        assertGives("3", run(s, count))
+        assertFalse(PluginDataFiles.putOld(app, s.id, first))
+        assertTrue(PluginDataFiles.putOld(app, s.id, second))
+        assertEquals(between, state(s))
+        assertTrue("the first update's is due", PluginSetup.due(s.parsed, state(s)))
+        assertGives("2", run(s, count))
+        assertTrue(setUp(s))
+        assertGives("1", run(s, count))
+    }
+
+    /** What you cleared doesn't come back half: then the older version is set up again. */
+    @Test
+    fun undoAfterClearDataSetsUpAgain() {
+        val s = plugin()
+        assertNull("it was never set up", PluginDataFiles.keepOld(app, s.id))
+        publish(s, words)
+        assertTrue(setUp(s))
+        val old = PluginDataFiles.keepOld(app, s.id)!!
+        PluginDataFiles.clear(app, s.id, keepWanted = true)
+        assertFalse(PluginDataFiles.putOld(app, s.id, old))
+        assertTrue(scripts.notSetUp(s))
+    }
+
+    /** A setup that was cleared under says nothing of the one after it. */
+    @Test
+    fun onlyTheSetupThatGoesOnCanFail() {
+        val s = plugin()
+        publish(s, words)
+        val stamp = PluginSetup.stamp(s.parsed, state(s))
+        val first = PluginDataFiles.begin(app, s.id)
+        val second = PluginDataFiles.begin(app, s.id)
+        PluginDataFiles.building(app, s.id).writeText("x")
+        assertFalse(PluginDataFiles.failed(app, s.id, first, stamp, "no"))
+        assertNull(state(s).failed)
+        assertTrue("what the other builds stays", PluginDataFiles.building(app, s.id).exists())
+        assertTrue(PluginDataFiles.failed(app, s.id, second, stamp, "no"))
+        assertEquals("no", state(s).failed?.text)
+        assertFalse(PluginDataFiles.building(app, s.id).exists())
+    }
+
+    /** A process that ends during a download says nothing of the plugin's code. */
+    @Test
+    fun aDownloadIsNoSetupThatDies() {
+        val s = plugin()
+        publish(s, words)
+        val read = PluginDataFiles.reader!!
+        var during: SetupState? = null
+        PluginDataFiles.reader = { url, from -> during = state(s); read(url, from) }
+        assertTrue(setUp(s))
+        assertNull(during!!.failed)
+    }
+
+    /** The list hasn't the version any more whose file was wrong: it isn't downloaded again and again. */
+    @Test
+    fun aWrongFileThatLeftTheListIsntDownloadedAgain() {
+        val s = plugin()
+        publish(s, words)
+        assertTrue(setUp(s))
+        assertTrue("nothing is wrong", PluginSetups.renewed(app, s))
+        publish(s, words, hash = "a".repeat(64))
+        assertFalse(setUp(s))
+        val at = state(s).failed!!.at
+        Thread.sleep(20)
+        assertFalse(PluginSetups.renewed(app, s))
+        assertTrue("it waits again", state(s).failed!!.at > at)
+        assertTrue(PluginSetup.mismatched(s.parsed, state(s)))
+    }
+
+    /** A setup whose process ended in the middle: what it left counts as a failure, and after three the next is a day later. */
+    @Test
+    fun aSetupThatDiedHasFailed() {
+        val s = plugin()
+        publish(s, words)
+        assertTrue(setUp(s))
+        publish(s, """[{"id":1}]""")
+        val stamp = PluginSetup.stamp(s.parsed, state(s))
+        val later = System.currentTimeMillis() + 24 * 60 * 60_000L
+        repeat(PluginSetup.DEATHS) { n ->
+            assertTrue("after $n", PluginSetup.byItself(s.parsed, state(s), later))
+            // As SetupRun begins, and nothing after it.
+            PluginDataFiles.begin(app, s.id)
+            PluginDataFiles.began(app, s.id, stamp)
+            assertEquals(PluginSetup.DIED, state(s).failed?.text)
+            assertFalse("not again at once", PluginSetup.byItself(s.parsed, state(s), System.currentTimeMillis()))
+        }
+        // It was a little less than a day for the last one.
+        assertFalse(PluginSetup.byItself(s.parsed, state(s), later))
+        assertTrue(PluginSetup.byItself(s.parsed, state(s), later + 60 * 60_000L))
+        assertTrue(PluginSetup.toSay(s.parsed, state(s)))
+        assertTrue(PluginDataFiles.say(app, s.id, stamp))
+        assertFalse("once", PluginDataFiles.say(app, s.id, stamp))
+        PluginDataFiles.began(app, s.id, stamp)
+        assertFalse("nor after the next", PluginSetup.toSay(s.parsed, state(s)))
+        assertGives("2", run(s, count))
+        // You start one, and Android stops it: what was before doesn't count any more.
+        runBlocking(Dispatchers.IO) {
+            assertTrue(part(s, SetupRun.FILES))
+            assertEquals(0, state(s).failed?.deaths)
+        }
+        // One that you start begins anew.
+        assertTrue("${state(s).failed}", setUp(s))
+        assertNull(state(s).failed)
+        assertGives("1", run(s, count))
+    }
+
+    @Test
+    fun aLostFileIsDownloadedAgain() {
+        val s = plugin()
+        publish(s, words)
+        assertTrue(setUp(s))
+        PluginDataFiles.file(app, s.id, state(s).current.single()).delete()
+        assertTrue(PluginSetup.due(s.parsed, state(s)))
+        assertGives("2", run(s, count))
+        assertTrue("${state(s).failed}", setUp(s))
+        assertFalse(PluginSetup.due(s.parsed, state(s)))
+        assertGives(words, run(s, """return db.read("words.json")"""))
+    }
+
     /** Without an @setup line the files are downloaded, and nothing runs. */
     @Test
     fun dataFilesAlone() {
@@ -308,5 +660,8 @@ class PluginSetupRunTest {
 
     private companion object {
         const val PREFIX = "setuprun-"
+
+        /** Counts for ever, which SQLite can stop, and writes nothing meanwhile. */
+        const val ENDLESS = "CREATE TABLE data.n AS WITH RECURSIVE c(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM c) SELECT count(*) AS n FROM c"
     }
 }

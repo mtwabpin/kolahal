@@ -21,7 +21,9 @@ import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.notFirstStart
 import com.mtwabpin.kolahal.resumed
 import com.mtwabpin.kolahal.script.DataFile
+import com.mtwabpin.kolahal.script.PluginData
 import com.mtwabpin.kolahal.script.PluginDataFiles
+import com.mtwabpin.kolahal.script.PluginDb
 import com.mtwabpin.kolahal.script.PluginSetups
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.terminal.SetupShown
@@ -31,6 +33,7 @@ import com.mtwabpin.kolahal.ui.widgets.PAGE_SETUP_TAG
 import com.mtwabpin.kolahal.ui.widgets.pageButtonTag
 import com.mtwabpin.kolahal.waitUntil
 import org.junit.After
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -167,6 +170,21 @@ class PluginSetupPageTest {
             compose.onNodeWithTag(pageButtonTag(0)).performClick()
             waitUntil("it asks again", 30_000) { setup(vm)?.stage == SetupShown.Stage.ASK }
             shows("Set up")
+        }
+    }
+
+    /** Clear data while the setup is at a statement that would go on for ever and has the plugin's own database open. */
+    @Test
+    fun clearDataStopsTheSetup() {
+        val endless = "CREATE TABLE data.n AS WITH RECURSIVE c(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM c) SELECT count(*) AS n FROM c"
+        val s = plugin(code.replace("  return\n", "  db.exec('CREATE TABLE IF NOT EXISTS mine (a)')\n  setup.step('Counting')\n  db.exec('$endless')\n"))
+        have(s, "[]")
+        open { vm ->
+            waitUntil("the statement goes on", 60_000) { setup(vm)?.step == "Counting" }
+            Thread.sleep(500)
+            PluginData.clear(context, s)
+            assertFalse(PluginDb.file(context, s.id).exists())
+            assertFalse(PluginDataFiles.building(context, s.id).exists())
         }
     }
 

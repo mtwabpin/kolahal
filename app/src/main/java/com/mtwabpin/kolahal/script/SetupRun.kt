@@ -11,13 +11,22 @@ import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * The setup of a plugin, in the `:script` process ([PluginSetups] starts it from home). It has two parts, each a work of its
@@ -28,7 +37,8 @@ import java.util.concurrent.ConcurrentHashMap
  *   which takes its place when the run ended well ([PluginDataFiles.finish]). A plugin without an `@setup` line has no such run.
  *
  * The plugin's other runs go on meanwhile with the data they have, so a setup doesn't wait for them, nor they for it.
- * What fails is kept for the plugin's page ([SetupState.failed]) and goes to the log.
+ * What fails is kept for the plugin's page ([SetupState.failed]) and goes to the log. A run of the plugin's code whose process
+ * ends in the middle counts as failed too ([PluginDataFiles.began]).
  */
 internal object SetupRun {
     /** `event.name` of a setup run. */
@@ -47,28 +57,37 @@ internal object SetupRun {
     /** The least time between two writes of how far a download is. */
     private const val STEP_MS = 250L
 
+    /** How often a setup that was canceled stops the statement it is at. */
+    private const val STOP_MS = 100L
+
     private val running = ConcurrentHashMap<Long, Mutex>()
 
     /** Does the part that [inputData] names, the [attempt]th time from 0 on. Returns false when it failed: no other part follows. */
     suspend fun run(ctx: Context, inputData: Data, attempt: Int): Boolean {
         val id = inputData.getLong(ScriptWorker.KEY_SCRIPT_ID, -1L)
         val part = inputData.getString(ScriptWorker.KEY_SETUP)
-        return running.getOrPut(id) { Mutex() }.withLock { work(ctx, id, part == FILES, inputData.getBoolean(ScriptWorker.KEY_INTERACTIVE, false), attempt) }
+        return running.getOrPut(id) { Mutex() }.withLock {
+            RunMarks.during(ctx, id) { work(ctx, id, part == FILES, inputData.getBoolean(ScriptWorker.KEY_INTERACTIVE, false), attempt) }
+        }
     }
 
     private suspend fun work(ctx: Context, id: Long, download: Boolean, asked: Boolean, attempt: Int): Boolean {
         val scripts = ScriptRepository.get(ctx)
         val script = scripts.forRun(id)?.takeIf { it.enabled } ?: return false
         val p = script.parsed
+        if (asked && attempt == 0) PluginDataFiles.anew(ctx, id)
         val state = PluginDataFiles.state(ctx, id)
         if (!PluginSetup.due(p, state)) return true
         val stamp = PluginSetup.stamp(p, state)
         val files = state.wanted.filter { it.name in p.data }
         val started = RunClock.now()
+        var setup: String? = null
         // What a run of the plugin's code says of its error itself ([Failed]) is logged there.
         fun fail(e: Throwable): Boolean {
             val failed = e as? Failed ?: Failed(words(e), "error: ${words(e).substringBefore('\n')}")
-            PluginDataFiles.failed(ctx, id, stamp, failed.text)
+            // A download that fails says nothing of the plugin's code: what is known of that stays.
+            val deaths = state.failed?.takeIf { download && it.stamp == stamp }?.deaths ?: 0
+            if (!PluginDataFiles.failed(ctx, id, setup, stamp, failed.text, deaths)) return false
             if (failed.text != state.failed?.text || asked) LogRepository.get(ctx).add(
                 LogKind.ERROR,
                 failed.line ?: "${script.parsed.title ?: script.name} couldn't be set up\n${failed.text}",
@@ -78,22 +97,26 @@ internal object SetupRun {
             recorded(ctx, id, failed.status)
             return false
         }
+        var stopped = {}
         try {
             if (attempt >= if (download) FILES_TRIES else CODE_TRIES) throw IllegalStateException("Android stopped it each time")
             PluginSetup.unknown(p, state).firstOrNull()?.let { throw IllegalStateException("$it isn't on this phone") }
-            val setup = PluginDataFiles.begin(ctx, id)
+            val name = PluginDataFiles.begin(ctx, id).also { setup = it }
             val missing = PluginDataFiles.missing(ctx, id, files)
             if (download) {
                 fetch(ctx, id, missing)
                 return true
             }
+            val before = PluginDataFiles.began(ctx, id, stamp)
+            stopped = { PluginDataFiles.stopped(ctx, id, name, before) }
             missing.firstOrNull()?.let { throw IllegalStateException("${it.name} isn't on this phone") }
             if (p.setup != null) code(ctx, script, first = state.done == null, asked)
-            PluginDataFiles.finish(ctx, id, setup, stamp, files)
+            PluginDataFiles.finish(ctx, id, name, stamp, files)
         } catch (e: Exception) {
             // Stopped by you or by Android: that is no failure, and what was built so far is of no use.
             if (e is CancellationException || currentCoroutineContext()[Job]?.isCancelled == true) {
                 PluginDataFiles.dropBuilding(ctx, id)
+                stopped()
                 throw e as? CancellationException ?: CancellationException("the setup was stopped").apply { initCause(e) }
             }
             return fail(e)
@@ -149,6 +172,20 @@ internal object SetupRun {
             setup = SetupSteps { PluginDataFiles.setStep(ctx, script.id, it) },
         )
         host.job = currentCoroutineContext()[Job]
+        // A statement goes on for as long as it takes, and the engine waits for it: Cancel and Clear data stop it here.
+        val ended = AtomicBoolean()
+        val stopper = CoroutineScope(currentCoroutineContext() + Dispatchers.Default).launch {
+            try {
+                awaitCancellation()
+            } finally {
+                withContext(NonCancellable) {
+                    while (!ended.get()) {
+                        host.stopStatement()
+                        delay(STOP_MS.milliseconds)
+                    }
+                }
+            }
+        }
         val context = LogContext.of(LogContext.SCRIPT to name)
         var stopped = false
         var failed: String? = null
@@ -189,6 +226,8 @@ internal object SetupRun {
             val said = if ('.' in text.substringBefore(' ')) text else text.replaceFirstChar { it.uppercase() }
             throw Failed(said, outcome.status, outcome.line, context + outcome.extra)
         } finally {
+            ended.set(true)
+            stopper.cancel()
             host.finish()
             if (!stopped) host.writeLast()
             ScriptRun.widgetEnd(ctx, host, noteEnd = false, stopped, failed, switchOff)

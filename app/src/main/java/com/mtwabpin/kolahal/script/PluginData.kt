@@ -150,9 +150,15 @@ object PluginData {
      * cleared, when a run of the plugin keeps the database for longer than this waits. [deleted]: the plugin goes with it.
      */
     fun clear(context: Context, script: Script, deleted: Boolean = false): Kept {
-        // The database first: it is the one that can be in use.
-        val database = PluginDb.clear(context, script.id)
-        PluginSetups.cancel(context, script.id)
+        // A setup first: it may have the database open for minutes.
+        if (PluginSetup.needed(script.parsed)) runCatching { PluginSetups.cancel(context, script.id).result.get() }
+        // Then the database: it is the one that can be in use.
+        val database = try {
+            PluginDb.clear(context, script.id)
+        } catch (e: java.io.IOException) {
+            if (!deleted) PluginSetups.sync(context, script)
+            throw e
+        }
         val files = PluginDataFiles.clear(context, script.id, keepWanted = !deleted)
         return Kept(store(context, script).takeAll(), database, files).also { if (!deleted) changed(script) }
     }

@@ -6,6 +6,7 @@ import com.mtwabpin.kolahal.BuildConfig
 import com.mtwabpin.kolahal.data.Config
 import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.KvStore
+import com.mtwabpin.kolahal.data.LogContext
 import com.mtwabpin.kolahal.data.LogKind
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.Script
@@ -29,7 +30,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  *   declares starts off, with a line to allow it, and a changed About this service switches it off to
  *   ask again ([ScriptRepository.saveCode]).
  * - A timer nobody changed follows the new version's suggestion. One set or switched off by hand stays.
- * - One log line names what was updated ([line]). There is no Undo: only copies you never edited update.
+ * - One log line names what was updated ([line]), and one each a plugin that runs again only once its data is there ([PluginSetups.waits]). There is no Undo: only copies you never edited update.
  * - A version you updated to by hand and undid isn't installed again; the next one is ([UndoneUpdate]).
  * - `plugins.auto-update` off: nothing is read or updated ([on]).
  */
@@ -197,10 +198,12 @@ object PluginUpdates {
             BuildConfig.VERSION_NAME
         )
         var failed = false
+        val waiting = ArrayList<Pair<String, Pair<String, LogContext>>>()
         val updated = due.mapNotNull { (_, e) ->
             try {
                 val code = catalog.download(e)
-                catalog.install(e, code, switchOn = false, files = catalog.downloadFiles(e, code))
+                val script = catalog.install(e, code, switchOn = false, files = catalog.downloadFiles(e, code))
+                PluginSetups.waits(context, script)?.let { waiting += e.name to it }
                 label(ScriptMeta.title(code) ?: e.title, ScriptMeta.version(code) ?: e.version, e.name)
             } catch (_: IOException) {
                 failed = true
@@ -210,6 +213,7 @@ object PluginUpdates {
             }
         }
         line(updated)?.let { LogRepository.get(context).add(LogKind.INFO, it) }
+        for ((name, said) in waiting) LogRepository.get(context).add(LogKind.INFO, said.first, name, said.second)
         return !failed
     }
 }

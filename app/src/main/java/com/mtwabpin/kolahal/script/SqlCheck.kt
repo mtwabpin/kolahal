@@ -53,7 +53,7 @@ internal object SqlCheck {
      * - [inserts]: whether it adds rows, so that the last rowid is its own.
      * - [returning]: a change that gives rows.
      * - [onlyData]: it changes `data` and nothing else, and names it.
-     * - [selects]: a part of it reads rows, which can take any time.
+     * - [selects]: a part of it reads rows, which can take any time and may be of any table.
      */
     class Statement(
         val sql: String,
@@ -343,8 +343,12 @@ internal object SqlCheck {
 
         private fun done(kind: Kind, inserts: Boolean = false, returning: Boolean = false, on: Boolean = false) = Statement(
             text(), kind, parts.count { it.type == Type.PARAM }, inserts, returning, on,
-            onlyData = inData && !inMain, selects = parts.any { it.word("select", "with") },
+            onlyData = inData && !inMain, selects = parts.indices.any(::reads),
         )
+
+        /** Whether the word at [i] says that rows are read: also those of a table after IN, and after the FROM of an UPDATE. DELETE FROM only names the one it changes. */
+        private fun reads(i: Int): Boolean = this[i].word("select", "with") || this[i].word("in") && this[i + 1].isName ||
+            this[i].word("from") && !this[i - 1].word("delete")
 
         /** What SQLite gets: the statement as it is, with `main.` before each of [mains]. */
         private fun text(): String {

@@ -17,7 +17,8 @@ import kotlin.concurrent.thread
  * - Home says when a query may run, and on the database of which plugin ([id]): it has looked then whether the plugin is
  *   there and on ([WebData]). It lets one run at a time.
  * - The connection is the page's own and can only read ([RunDb]). In WAL mode a reader and a run that writes don't wait for
- *   each other. What keeps the file from a backup meanwhile holds between processes, and goes with this one.
+ *   each other. The database of a plugin with data files or a setup isn't in that mode: there, a run's commit waits for a
+ *   query to end, and a query for a commit. What keeps the file from a backup meanwhile holds between processes, and goes with this one.
  *
  * [done] gets the answer to a query, and [ended] hears that nothing of it goes on any more. That can be later: a statement
  * that doesn't stop goes on after its answer. Both come on the main thread, also after [close].

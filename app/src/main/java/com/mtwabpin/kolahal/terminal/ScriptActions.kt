@@ -28,6 +28,7 @@ import com.mtwabpin.kolahal.script.PluginModules
 import com.mtwabpin.kolahal.script.PluginParts
 import com.mtwabpin.kolahal.script.PluginFile
 import com.mtwabpin.kolahal.script.PluginPack
+import com.mtwabpin.kolahal.script.PluginSetups
 import com.mtwabpin.kolahal.script.PluginTemplates
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptCatalog
@@ -397,8 +398,10 @@ class ScriptActions(
         val sharedOrigin: String?,
         val secrets: Map<String, String>,
         val files: Map<String, String>,
-        /** The data files its version has. Those of the newer one go with its next setup. */
-        val data: List<DataFile>,
+        /** The data files its version has, and which one in the list that is ([com.mtwabpin.kolahal.script.SetupState.of]). */
+        val data: Pair<List<DataFile>, String?>,
+        /** The data it was set up with, or null if it never was. */
+        val old: PluginDataFiles.Old?,
     )
 
     private suspend fun restoreNow(list: List<Restore>) {
@@ -414,13 +417,17 @@ class ScriptActions(
                 UndoneUpdate.mark(scriptCatalog.recorded(now.name), r.shared.stamp),
                 secretStore.kept(now.name),
                 PluginPack.all(context, now.name),
-                PluginDataFiles.state(context, now.id).wanted,
+                PluginDataFiles.state(context, now.id).let { it.wanted to it.of },
+                runCatching { PluginDataFiles.keepOld(context, now.id) }.getOrNull(),
             )
             runCatching {
                 val copy = scriptCatalog.copy(now, r.shared)
                 if (copy != null && copy.edited && !copy.newer) reset = true
                 scriptCatalog.install(r.shared, sharedScriptCode(r.shared), replace = true, files = sharedScriptFiles(r.shared))
-            }.onSuccess { done += before }.onFailure { failed += "${now.name} (${it.reason()})" }
+            }.onSuccess { done += before }.onFailure {
+                before.old?.let { old -> PluginDataFiles.dropOld(context, old) }
+                failed += "${now.name} (${it.reason()})"
+            }
         }
         refreshScriptCaches()
         if (done.isEmpty() && failed.isEmpty()) return
@@ -444,6 +451,11 @@ class ScriptActions(
     private suspend fun putBack(done: List<Before>) {
         for (b in done) {
             scripts.byId(b.script.id) ?: continue
+            // Its data first: the older code fits it, and no setup of that is due then.
+            runCatching { PluginSetups.cancel(context, b.script.id).result.get() }
+            if (b.old == null || !PluginDataFiles.putOld(context, b.script.id, b.old)) {
+                PluginDataFiles.want(context, b.script.id, b.data.first, of = b.data.second)
+            }
             val origin = ScriptCatalog.originIn(b.sharedOrigin)
             if (origin != null) scriptCatalog.changing(b.script.name, origin) { scripts.putBack(b.script, b.files) }
             else {
@@ -451,7 +463,6 @@ class ScriptActions(
                 scriptCatalog.record(b.script.name, b.sharedOrigin)
             }
             secretStore.putBack(b.script.name, b.secrets)
-            PluginDataFiles.want(context, b.script.id, b.data)
             scripts.byId(b.script.id)?.let { ScriptScheduler.sync(context, it) }
         }
         logs.onStatusChanged()

@@ -16,7 +16,8 @@ import kotlin.concurrent.thread
  * - promise jobs that keep queuing one another (QuickJS stops these itself since quickjs-kt 1.0.17),
  * - memory that grows faster than the engine checks it.
  * It acts after the timeout plus [GRACE_MS], or when native memory has grown more than
- * [nativeLimitMb] (null means memory is not watched). Then it logs why and kills the isolated
+ * [nativeLimitMb] (null means memory is not watched), or [SETUP_LIMIT_MB] while a statement of a setup goes on: Android's
+ * SQLite sorts in memory, and `CREATE INDEX` sorts the whole table. Then it logs why and kills the isolated
  * :script process. In other places (code typed at the prompt in tests, the main process) it only
  * logs, because it must never kill the launcher. Close it when the run ends.
  *
@@ -82,10 +83,10 @@ internal class RunWatchdog(
         var every = WATCH_EVERY_MS
         var last = baseline
         while (!closed) {
-            // With no memory to watch (JavaScript has its own limit, and a screen between its calls runs
-            // nothing), only the clock matters. Its end time is known, so one sleep is enough instead of a
+            // With no memory to watch (JavaScript has its own limit, but not for the statements of a setup, and a screen
+            // between its calls runs nothing), only the clock matters. Its end time is known, so one sleep is enough instead of a
             // hundred wake-ups a second. A call of a screen's ends that sleep.
-            val idle = nativeLimitMb == null || resting
+            val idle = nativeLimitMb == null && !host.isSetup || resting
             if (idle) every = WATCH_EVERY_MS
             val wait = when {
                 interruptIfDue() -> WATCH_EVERY_MS
@@ -101,7 +102,8 @@ internal class RunWatchdog(
                 every * 2
             )
             last = used
-            val tooMuch = nativeLimitMb != null && !resting && used - baseline > nativeLimitMb * 1024L * 1024
+            val mostMb = limitMb(nativeLimitMb, own = host.fillsData, any = running.any { it.fillsData })
+            val tooMuch = mostMb != null && !resting && used - baseline > mostMb * 1024L * 1024
             if (!tooMuch && now() <= endsAt()) continue
             // Several runs may see the same memory at once. The first says it; the others only make sure that the process ends.
             if (Singleton.inScriptProcess && !stopping.compareAndSet(false, true)) {
@@ -111,7 +113,7 @@ internal class RunWatchdog(
             val open = running.toList()
             if (tooMuch && open.size > 1) runCatching { stopTogether(open) }
             else {
-                val reason = if (tooMuch) "used over $nativeLimitMb MB" else "still running after timeout"
+                val reason = if (tooMuch) "used over $mostMb MB" else "still running after timeout"
                 runCatching { host.logStopped("${host.scriptName}: $reason, killed plugin process") }
                 if (Singleton.inScriptProcess) stopOthers(host)
             }
@@ -201,6 +203,19 @@ internal class RunWatchdog(
         private const val NAMED = 5
 
         private const val GRACE_MS = 5_000L
+
+        /** Native memory that may be added while a statement of a setup goes on. The plugin's code waits for it. */
+        const val SETUP_LIMIT_MB = 512L
+
+        /**
+         * How much native memory a run may add now, in MB, or null for any. [limitMb]: what its engine asks for. While a statement
+         * of a setup goes on, in this run ([own]) or in [any], it is more: the memory is the whole process's, and SQLite's sorting
+         * must not end another plugin's run, nor that one the setup.
+         */
+        internal fun limitMb(limitMb: Long?, own: Boolean, any: Boolean): Long? = when {
+            limitMb != null -> if (own || any) maxOf(limitMb, SETUP_LIMIT_MB) else limitMb
+            else -> SETUP_LIMIT_MB.takeIf { own }
+        }
 
         /** Often enough that, if memory doubles every few instructions, it overshoots by about one doubling only. */
         private const val WATCH_EVERY_MS = 10L

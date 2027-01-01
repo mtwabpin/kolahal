@@ -50,8 +50,10 @@ import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.eventually
 import com.mtwabpin.kolahal.script.HostApi
 import com.mtwabpin.kolahal.script.PluginData
+import com.mtwabpin.kolahal.script.PluginDataFiles
 import com.mtwabpin.kolahal.script.PluginDb
 import com.mtwabpin.kolahal.script.PluginPack
+import com.mtwabpin.kolahal.script.RunData
 import com.mtwabpin.kolahal.script.RunDb
 import com.mtwabpin.kolahal.script.ScriptEngine
 import com.mtwabpin.kolahal.stays
@@ -77,6 +79,7 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
@@ -122,6 +125,8 @@ class WebCardTest {
         assumeTrue("web cards need Android 11 and a WebView of ${WebPage.MIN_CHROME}", Build.VERSION.SDK_INT >= 30 && chrome >= WebPage.MIN_CHROME)
     }
 
+    private var shown = false
+
     @After
     fun tearDown() {
         compose.runOnUiThread { WebHold.longestMs = WebHold.LONGEST_MS }
@@ -136,8 +141,11 @@ class WebCardTest {
     /** Shows [html] in a card, with no padding of its own, so the page's height is what its code sets. */
     private fun show(html: String, data: String? = null) = show(WidgetSpec.Web(WidgetBase(), "words", html = "<style>body{padding:0}</style><body>$html", data = data))
 
+    /** Shows [web], the next time in the same card: a test can set its content once. */
     private fun show(web: WidgetSpec.Web) {
-        spec = web
+        compose.runOnUiThread { spec = web }
+        if (shown) return
+        shown = true
         compose.setContent {
             KolahalTheme {
                 GuiTheme {
@@ -559,6 +567,60 @@ class WebCardTest {
         }
     }
 
+    /** What the plugin's setup made is there as `data`, whether the plugin has a database of its own or not, and only to read. */
+    @Test
+    fun aPageQueriesItsPluginsData() {
+        val script = plugin()
+        fillData(script, PluginDataFiles.database(compose.activity, script.id), 2)
+        val query = "const n=(await kolahal.query('SELECT count(*) AS n FROM data.words'))[0].n;let why;try{await kolahal.query('DELETE FROM data.words')}catch(e){why=e.message.split('\\n')[0]}return n+' '+why"
+        assertEquals("2 data can only be changed in a setup", gives(script, query))
+        assertFalse(PluginDb.file(compose.activity, script.id).exists())
+
+        val own = RunDb(compose.activity, script.id, { true }, { 20_000 }, RunData(PluginDataFiles.database(compose.activity, script.id), writes = false))
+        try {
+            own.exec("CREATE TABLE mine (id)", emptyList(), pad = false)
+            own.exec("INSERT INTO mine VALUES (1)", emptyList(), pad = false)
+            assertEquals("1", gives(script, "return (await kolahal.query('SELECT count(*) AS n FROM mine JOIN data.words w ON w.id = mine.id'))[0].n"))
+            // In the middle of a change, a page reads what was before.
+            own.begin()
+            own.exec("INSERT INTO mine VALUES (2)", emptyList(), pad = false)
+            assertEquals("1", gives(script, "return (await kolahal.query('SELECT count(*) AS n FROM mine'))[0].n"))
+            own.commit()
+        } finally {
+            own.close()
+        }
+    }
+
+    /** While a setup makes the next `data`, a page has the one in use. */
+    @Test
+    fun aPageReadsTheOldDataDuringASetup() {
+        val script = plugin()
+        fillData(script, PluginDataFiles.database(compose.activity, script.id), 2)
+        val setup = RunDb(compose.activity, script.id, { true }, { 60_000 }, RunData(PluginDataFiles.building(compose.activity, script.id), writes = true))
+        try {
+            setup.exec("CREATE TABLE data.words (id)", emptyList(), pad = false)
+            setup.begin()
+            setup.exec("INSERT INTO data.words VALUES (1)", emptyList(), pad = false)
+            assertEquals("2", gives(script, "return (await kolahal.query('SELECT count(*) AS n FROM data.words'))[0].n"))
+            setup.commit()
+        } finally {
+            setup.close()
+        }
+    }
+
+    /** Makes `data` at [file] as a setup of [script] would, with [words] rows. */
+    private fun fillData(script: Script, file: File, words: Int) {
+        val setup = RunDb(compose.activity, script.id, { true }, { 20_000 }, RunData(file, writes = true))
+        try {
+            setup.exec("CREATE TABLE data.words (id INTEGER PRIMARY KEY)", emptyList(), pad = false)
+            repeat(words) { setup.exec("INSERT INTO data.words VALUES (?)", listOf(it + 1L), pad = false) }
+        } finally {
+            setup.close()
+        }
+        // As a setup leaves it.
+        file.setReadOnly()
+    }
+
     @Test
     fun aLongQueryIsStopped() {
         val script = plugin()
@@ -622,6 +684,8 @@ class WebCardTest {
         tapUntilTaller(OTHER, 0)
         val first = process()
         tapUntilTaller(PLUGIN, 1)
+        // A page that is gone before home lets its query begin has none.
+        compose.waitFor("no query began", 20_000) { WebHold.busy }
         compose.runOnUiThread { cards = cards - PLUGIN }
         compose.waitFor("the query goes on", 20_000) { process() != first }
         waitForReload(OTHER)

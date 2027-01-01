@@ -523,6 +523,18 @@ class SqlCheckTest {
         }
         assertTrue(SqlCheck.statement("INSERT INTO data.a SELECT * FROM data.b", data = Data.WRITE).selects)
         assertFalse(SqlCheck.statement("INSERT INTO data.a VALUES (?)", data = Data.WRITE).selects)
+        // An UPDATE can read another table without a SELECT. The FROM of a DELETE only names the table it changes.
+        assertTrue(SqlCheck.statement("UPDATE data.a SET n = mine.n FROM mine WHERE mine.id = a.id", data = Data.WRITE).selects)
+        assertTrue(SqlCheck.statement("UPDATE data.a SET n = 1 FROM mine", data = Data.WRITE).onlyData)
+        assertFalse(SqlCheck.statement("UPDATE data.a SET \"from\" = 1", data = Data.WRITE).selects)
+        assertFalse(SqlCheck.statement("DELETE FROM data.a WHERE id = 1", data = Data.WRITE).selects)
+        // A table after IN is read as well, without a SELECT.
+        assertTrue(SqlCheck.statement("DELETE FROM data.a WHERE id IN seen", data = Data.WRITE).selects)
+        assertTrue(SqlCheck.statement("DELETE FROM data.a WHERE id NOT IN \"seen\"", data = Data.WRITE).selects)
+        assertFalse(SqlCheck.statement("DELETE FROM data.a WHERE id IN (1, 2)", data = Data.WRITE).selects)
+        assertFalse(SqlCheck.statement("CREATE INDEX data.by_word ON a (word)", data = Data.WRITE).selects)
+        // As the device tests of a setup that is stopped have it.
+        assertTrue(SqlCheck.statement("CREATE TABLE data.n AS WITH RECURSIVE c(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM c) SELECT count(*) AS n FROM c", data = Data.WRITE).selects)
     }
 
     // ---- a database from a backup ----------------------------------------------------------

@@ -84,9 +84,72 @@ class PluginSetupTest {
         assertTrue("another version failed", PluginSetup.byItself(both, updated.copy(failed = SetupState.Failure("x", "no", hour)), hour))
     }
 
+    /** An update that brings the first setup: the plugin ran before, so it starts by itself. */
+    @Test
+    fun aPluginThatRanBeforeIsSetUpByItself() {
+        val first = SetupState(wanted = listOf(a, b))
+        val plain = header("@title T")
+        assertTrue(PluginSetup.ran(plain, SetupState(), on = true))
+        assertFalse("it was off", PluginSetup.ran(plain, SetupState(), on = false))
+        assertTrue(PluginSetup.ran(both, ready, on = true))
+        assertFalse("it never ran", PluginSetup.ran(both, first, on = true))
+        assertTrue("another update before it was done", PluginSetup.ran(both, first.copy(auto = true), on = true))
+        assertTrue(PluginSetup.byItself(both, first.copy(auto = true), 1_000))
+        assertTrue("nothing of it runs until then", PluginSetup.blocked(both, first.copy(auto = true)))
+        assertFalse(PluginSetup.byItself(both, first.copy(auto = true, failed = SetupState.Failure(PluginSetup.stamp(both, first), "no", 1_000)), 2_000))
+    }
+
+    /** A setup that ended with its process is tried again later, and after three in a row only once a day, which the log says once. */
+    @Test
+    fun oneThatKeepsEndingWithItsProcessIsTriedOnceADay() {
+        val updated = ready.copy(wanted = listOf(a.copy(sha256 = "c".repeat(64)), b))
+        val stamp = PluginSetup.stamp(both, updated)
+        val day = 24 * 60 * 60_000L
+        fun died(times: Int, of: String = stamp, said: Boolean = false) = updated.copy(failed = SetupState.Failure(of, PluginSetup.DIED, 1_000, times, said))
+        assertFalse(PluginSetup.byItself(both, died(1), 2_000))
+        assertTrue(PluginSetup.byItself(both, died(2), day))
+        assertFalse(PluginSetup.byItself(both, died(3), day))
+        assertTrue(PluginSetup.byItself(both, died(3), day + 1_000))
+        assertTrue(PluginSetup.byItself(both, died(7, said = true), day + 1_000))
+        assertTrue("another version did", PluginSetup.byItself(both, died(3, "x"), 2_000))
+
+        assertFalse(PluginSetup.toSay(both, died(2)))
+        assertTrue(PluginSetup.toSay(both, died(3)))
+        assertFalse(PluginSetup.toSay(both, died(4, said = true)))
+        assertFalse(PluginSetup.toSay(both, died(3, "x")))
+        assertEquals(
+            "Learn couldn't be set up\nThe plugin process ended 3 times during the setup\nKolahal tries again once a day at most\n'gui learn' sets it up now",
+            PluginSetup.died("Learn", "learn", blocked = true),
+        )
+        assertTrue(PluginSetup.died("Learn", "learn", blocked = false).endsWith("\nUntil then it goes on with the data it has"))
+    }
+
+    @Test
+    fun aLostFileMakesItDue() {
+        val lost = ready.copy(lost = true)
+        assertTrue(PluginSetup.due(both, lost))
+        assertFalse("it goes on with its database", PluginSetup.blocked(both, lost))
+        assertTrue(PluginSetup.byItself(both, lost, 1_000))
+        assertEquals("only the phone's files say so", ready, SetupState.decode(lost.encode()))
+    }
+
+    @Test
+    fun theListIsAskedAgain() {
+        assertFalse(PluginSetup.stale(ready, "v1"))
+        assertFalse(PluginSetup.stale(ready.copy(of = "v1"), "v1"))
+        assertFalse("not from a list any more", PluginSetup.stale(ready.copy(of = "v1"), null))
+        assertTrue(PluginSetup.stale(ready.copy(of = "v1"), "v2"))
+        val stamp = PluginSetup.stamp(both, ready)
+        fun failed(of: String, text: String) = PluginSetup.mismatched(both, ready.copy(failed = SetupState.Failure(of, text, 1)))
+        assertTrue(failed(stamp, "words.json ${PluginSetup.MISMATCH}\n${PluginSetup.MISMATCH_HINT}"))
+        assertFalse(failed("x", "words.json ${PluginSetup.MISMATCH}"))
+        assertFalse(failed(stamp, "The data can't be downloaded"))
+        assertFalse(PluginSetup.mismatched(both, ready))
+    }
+
     @Test
     fun theStateIsReadBackAsItWasWritten() {
-        for (state in listOf(SetupState(), ready, ready.copy(done = null, failed = SetupState.Failure("setup 1\nx", "It \"failed\"\nTry again", 12345678901234)))) {
+        for (state in listOf(SetupState(), ready, ready.copy(of = "v1", auto = true, failed = SetupState.Failure("x", "y", 5, 2, said = true)), ready.copy(done = null, failed = SetupState.Failure("setup 1\nx", "It \"failed\"\nTry again", 12345678901234)))) {
             assertEquals(state, SetupState.decode(state.encode()))
         }
         for (broken in listOf("", "[]", "{", "null", "{\"wanted\":3}", "{\"wanted\":[1,{\"name\":\"x\"}]}")) assertEquals(broken, SetupState(), SetupState.decode(broken))

@@ -3,11 +3,13 @@ package com.mtwabpin.kolahal.script
 
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptLang
+import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -15,6 +17,9 @@ import org.junit.rules.TemporaryFolder
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.security.MessageDigest
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -83,6 +88,110 @@ class PluginDataFilesTest {
         assertNotEquals(sha, with(sha).stamp)
         assertNotEquals(with(sha).stamp, with("b".repeat(64)).stamp)
         assertEquals("they aren't installed with it", emptyList<ScriptCatalog.PackFile>(), with(sha).files)
+    }
+
+    // ---- a download ------------------------------------------------------------------------
+
+    private val text = "0123456789".repeat(20_000).toByteArray()
+
+    private fun of(bytes: ByteArray) = DataFile(
+        "words.json", bytes.size.toLong(), MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }, "https://example.com/words.json",
+    )
+
+    /** The server has [bytes], and can go on in the middle of them if it [resumes]. Gives where each download began. */
+    private fun serve(bytes: ByteArray, resumes: Boolean = true, cut: Int = Int.MAX_VALUE): List<Long> {
+        val asked = ArrayList<Long>()
+        PluginDataFiles.reader = { _, from ->
+            asked += from
+            when {
+                !resumes || from == 0L -> PluginDataFiles.Reply(Cut(bytes.inputStream(), cut), 0)
+                from > bytes.size -> PluginDataFiles.Reply("no".byteInputStream(), -1)
+                else -> PluginDataFiles.Reply(bytes.inputStream(from.toInt(), bytes.size - from.toInt()), from)
+            }
+        }
+        return asked
+    }
+
+    /** A connection that breaks after [left] bytes. */
+    private class Cut(private val from: InputStream, private var left: Int) : InputStream() {
+        override fun read(): Int = throw UnsupportedOperationException()
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            if (left <= 0) throw IOException("the connection broke")
+            return from.read(b, off, minOf(len, left)).also { left -= it }
+        }
+    }
+
+    @After
+    fun tearDown() {
+        PluginDataFiles.reader = null
+    }
+
+    private val to get() = File(folder.root, of(text).sha256)
+    private val part get() = File(to.path + ".part")
+
+    @Test
+    fun aDownloadGoesOnWhereItWasCutShort() {
+        serve(text, cut = 70_000)
+        assertThrows(IOException::class.java) { PluginDataFiles.download(to, of(text)) }
+        assertEquals(70_000L, part.length())
+        assertFalse(to.exists())
+        val asked = serve(text)
+        var got = 0
+        PluginDataFiles.download(to, of(text)) { got += it }
+        assertEquals(listOf(70_000L), asked)
+        assertEquals("what was there counts", text.size, got)
+        assertArrayEquals(text, to.readBytes())
+        assertFalse(part.exists())
+    }
+
+    @Test
+    fun aServerThatCantGoOnGivesItWhole() {
+        part.writeBytes(text.copyOf(500))
+        val asked = serve(text, resumes = false)
+        PluginDataFiles.download(to, of(text))
+        assertEquals(listOf(500L), asked)
+        assertArrayEquals(text, to.readBytes())
+    }
+
+    /** What was there is of another file, or longer than what the server has: once more from the beginning. */
+    @Test
+    fun aWrongBeginningIsLeftOut() {
+        part.writeBytes(ByteArray(500))
+        var asked = serve(text)
+        PluginDataFiles.download(to, of(text))
+        assertEquals(listOf(500L, 0L), asked)
+        assertArrayEquals(text, to.readBytes())
+        to.delete()
+        part.writeBytes(ByteArray(text.size))
+        asked = serve(text)
+        PluginDataFiles.download(to, of(text))
+        assertEquals("all of it was there", listOf(0L), asked)
+        assertArrayEquals(text, to.readBytes())
+    }
+
+    /** The server has another file, which the plugin's data in use is made from: that one stays, and nothing of the download does. */
+    @Test
+    fun aWrongFileTouchesNoOther() {
+        val old = "the old one".toByteArray()
+        val inUse = File(folder.root, of(old).sha256).apply { writeBytes(old) }
+        val asked = serve(old)
+        val e = assertThrows(IOException::class.java) { PluginDataFiles.download(to, of(text)) }
+        assertEquals("words.json doesn't match the plugin list\nUpdate the plugin, or check your internet connection", e.message)
+        assertEquals("not twice", listOf(0L), asked)
+        assertArrayEquals(old, inUse.readBytes())
+        assertEquals(listOf(inUse.name), folder.root.list()!!.toList())
+        serve(text + text)
+        assertThrows(IOException::class.java) { PluginDataFiles.download(to, of(text)) }
+        assertEquals("one that is too long", listOf(inUse.name), folder.root.list()!!.toList())
+    }
+
+    @Test
+    fun whereAnAnswerBegins() {
+        assertEquals(0L, PluginDataFiles.startOf(200, null))
+        assertEquals(100L, PluginDataFiles.startOf(206, "bytes 100-199/200"))
+        assertEquals(-1L, PluginDataFiles.startOf(206, null))
+        assertEquals(-1L, PluginDataFiles.startOf(206, "bytes */200"))
+        assertEquals(-1L, PluginDataFiles.startOf(416, "bytes */200"))
     }
 
     // ---- a zip -----------------------------------------------------------------------------

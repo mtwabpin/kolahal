@@ -24,8 +24,10 @@ import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.data.StyledText
 import com.mtwabpin.kolahal.script.PlannedRun
 import com.mtwabpin.kolahal.script.PlannedRuns
+import com.mtwabpin.kolahal.script.PluginDataFiles
 import com.mtwabpin.kolahal.script.PluginDb
 import com.mtwabpin.kolahal.script.PluginFolders
+import com.mtwabpin.kolahal.script.PluginSetups
 import com.mtwabpin.kolahal.script.PluginUpdates
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptCatalog
@@ -936,6 +938,36 @@ class ScriptActionsTest {
         assertEquals("-- @command\nlog('mine')", now(installed).code)
         assertEquals(ScriptCatalog.State.MODIFIED, catalog.state(newer, repo.all()))
         assertEquals(true, catalog.copy(now(installed), newer)?.newer)
+    }
+
+    /** An update whose setup has ended, and Undo: the older version has the data it was set up with, and runs at once. */
+    @Test
+    fun undoOfAnUpdateBringsItsSetupBack() {
+        ScriptCatalog(context).keep(ScriptSources.DEFAULT, catalog("sa-shared", sha = "a".repeat(64)))
+        val catalog = ScriptCatalog(context)
+        val entry = catalog.cached()!!.single()
+        fun code(n: Int) = "-- @command\n-- @setup $n\nif event and event.name == 'setup' then db.exec('CREATE TABLE data.v AS SELECT $n AS n') end"
+        val s = catalog.install(entry, code(1))
+        fun state() = PluginDataFiles.state(context, s.id)
+        fun data() = SQLiteDatabase.openDatabase(PluginDataFiles.database(context, s.id).path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
+            db.rawQuery("SELECT n FROM v", null).use { it.moveToFirst(); it.getInt(0) }
+        }
+        PluginSetups.start(context, s, asked = true).result.get()
+        waitUntil("it is set up", 60_000) { state().done != null }
+        val was = state()
+        assertEquals(1, data())
+
+        val newer = entry.copy(version = "1.1", sha256 = "b".repeat(64))
+        actions.sharedCode[newer.sha256] = code(2)
+        actions.restore(listOf(ScriptActions.Restore(now(s), shared = newer)))
+        waitUntil("the update is set up by itself", 60_000) { state().done != was.done }
+        assertEquals(2, data())
+
+        host.undo!!.second()
+        assertEquals(code(1), now(s).code)
+        assertEquals(was, state())
+        assertEquals(1, data())
+        assertFalse(repo.notSetUp(now(s)))
     }
 
     /** An update that stops partway never makes a copy you didn't touch count as edited, so it still updates by itself. */

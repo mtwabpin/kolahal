@@ -294,6 +294,15 @@ class HostApi(
         },
     )
 
+    /** Whether a statement of a setup goes on, which may sort all the rows of a table in memory: the watch on that allows more then ([RunWatchdog]). */
+    internal val fillsData: Boolean get() = isSetup && runDb.busy
+
+    /** Whether this run is the plugin's setup. */
+    internal val isSetup: Boolean get() = setup != null
+
+    /** Stops the statement that goes on, if there is one: the setup was canceled ([SetupRun]). */
+    internal fun stopStatement() = runDb.stop()
+
     /** The requests under way that save or send a file. They may take as long as the run, so its end stops them. */
     private val fileCalls: MutableSet<okhttp3.Call> = ConcurrentHashMap.newKeySet()
 

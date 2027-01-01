@@ -120,7 +120,7 @@ local rows = db.query("SELECT meaning FROM data.words WHERE word = ?", { argline
 log(#rows > 0 and rows[1].meaning or "Not found")
 ```
 
-`db.read(file)` gives a data file's text, up to 4 MB, in any run.
+Make an index (`CREATE INDEX data.by_meaning ON words (meaning)`) before `db.load`, not after: that sorts all rows in memory. Fill `data` with `db.load` or `db.batch`, not in `db.transaction`. `db.read(file)` gives a data file's text, up to 4 MB, in any run.
 
 #### How a page is laid out
 
