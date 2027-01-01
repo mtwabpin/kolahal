@@ -57,7 +57,7 @@ import com.mtwabpin.kolahal.ui.theme.segShapes
  * Get more → Sources: the repositories that Get more reads, in order.
  * - Each shows its name, its address, how many plugins and shaders it has, when it was read, and the error of
  *   its last read.
- * - kolahal-scripts is always first and can't be removed. Remove takes off one you added, with Undo.
+ * - Kolahal's own are always first and can't be removed. Remove takes off one you added, with Undo.
  * - Add source asks for `owner/name` or a link to an index.json, shows the address it will read,
  *   and says that Kolahal doesn't check what is there.
  */
@@ -96,8 +96,8 @@ fun ScriptSourcesScreen(vm: TerminalViewModel) {
             }
             animatedItem(key = "about") {
                 PageHint(
-                    "Get more lists the plugins and shaders of each source, in this order. When two have one with the same " +
-                            "name, 'plugin get <name>' and 'shader get <name>' install the first one's. Updates come from " +
+                    "Get more lists the plugins and shaders of all of these. When two have one with the same name, " +
+                            "'plugin get <name>' and 'shader get <name>' install that of the source higher up. Updates come from " +
                             "the source it was installed from. Terminal: plugin sources · plugin source add <owner/name> · " +
                             "plugin source rm <name>",
                 )

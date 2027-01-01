@@ -1368,7 +1368,8 @@ has to be set up again.
 
 **Plugins → Add plugin → Get plugins** opens **Get more**, the list of what people share in
 [kolahal-scripts](https://github.com/mtwabpin/kolahal-scripts) on GitHub, [Kolahal's own plugins](/scripting/library/)
-among them. [Shaders](/scripting/shaders/#getting-shaders) are in the same list. It is the one place Kolahal gets
+among them. [Shaders](/scripting/shaders/#getting-shaders) are in the same list, and so is **Learn**, lessons in math,
+science and programming from [kolahal-learn](https://github.com/mtwabpin/kolahal-learn). It is the one place Kolahal gets
 plugins from: none come with the app. Each plugin is reviewed before it is added. Kolahal asks for the list of its own
 version first, and for the general list when there is none.
 
@@ -1409,7 +1410,7 @@ Plugins tab works the same way.
 
 Updates:
 
-- Plugins from kolahal-scripts that you never edited update by themselves, once a day
+- Plugins from kolahal-scripts and kolahal-learn that you never edited update by themselves, once a day
   ([automatic updates](#automatic-updates)). The rest wait for you, as below.
 - When Get plugins (or `plugin get`) finds a newer version of a shared plugin, its card in the
   plugin manager shows **New version · Update**. The plugin's sheet has an **Update to …** button.
@@ -1445,7 +1446,7 @@ To write your own, start from a [template](/scripting/library/#templates): **Add
 
 ### Automatic updates
 
-Plugins you installed from kolahal-scripts, and never edited, update by themselves:
+Plugins you installed from kolahal-scripts or kolahal-learn, and never edited, update by themselves:
 
 - At most once a day, when the home screen shows. Nothing runs in the background. A check that
   fails, with no network for example, says nothing and is tried again later.
@@ -1473,14 +1474,14 @@ Get more can also list plugins and shaders from other repositories, yours or som
 
 - Each source shows its name, the address Kolahal reads, how many plugins and shaders it has, when it was last
   read, and why it couldn't be read, if it couldn't.
-- kolahal-scripts is always first, and stays.
+- Kolahal's own, kolahal-scripts and kolahal-learn, are always first, and stay.
 - **Add source** takes a GitHub repository as `owner/name`, or an `https://` link to an
   `index.json`. Before you add it, the dialog shows the address it reads, for example
   `https://owner.github.io/name/index.json`.
 - **Remove** takes a source off the list. Plugins you installed from it stay.
 
-Kolahal doesn't check the plugins of a source you add: only kolahal-scripts is reviewed. Only add
-repositories you trust. The rest works as for kolahal-scripts:
+Kolahal doesn't check the plugins of a source you add: only its own two are reviewed. Only add
+repositories you trust. The rest works as for those two:
 
 - A plugin from a source you added names that source, in Get plugins and on its card.
 - **Install** on its row and `plugin get` always ask first: the sheet names the source and what the plugin uses.

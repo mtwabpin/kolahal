@@ -22,6 +22,7 @@ import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.data.StyledText
+import com.mtwabpin.kolahal.keepOwn
 import com.mtwabpin.kolahal.script.PlannedRun
 import com.mtwabpin.kolahal.script.PlannedRuns
 import com.mtwabpin.kolahal.script.PluginDataFiles
@@ -698,7 +699,7 @@ class ScriptActionsTest {
     /** Get plugins lists the copy of the list kept for the hour, without going online. */
     @Test
     fun getMoreScriptsListsTheCopyKept() {
-        ScriptCatalog(context).keep(ScriptSources.DEFAULT, catalog("sa-shared", sha = "a".repeat(64)))
+        ScriptCatalog(context).keepOwn(catalog("sa-shared", sha = "a".repeat(64)))
         actions.loadSharedScripts()
         waitUntil("the list is read") { !actions.sharedScripts.value.loading }
         val shared = actions.sharedScripts.value
@@ -768,7 +769,7 @@ class ScriptActionsTest {
      */
     @Test
     fun aSharedScriptInstallsAndUpdates() {
-        ScriptCatalog(context).keep(ScriptSources.DEFAULT, catalog("sa-shared", sha = "a".repeat(64)))
+        ScriptCatalog(context).keepOwn(catalog("sa-shared", sha = "a".repeat(64)))
         val entry = ScriptCatalog(context).cached()!!.single()
         // What reading it for the sheet keeps, so no download is needed here.
         val read = actions.sharedCode
@@ -920,7 +921,7 @@ class ScriptActionsTest {
     /** A shared copy you edited gets the newer version from the list, and Undo brings your edits and its old origin back. */
     @Test
     fun aSharedUpdateIsUndone() {
-        ScriptCatalog(context).keep(ScriptSources.DEFAULT, catalog("sa-shared", sha = "a".repeat(64)))
+        ScriptCatalog(context).keepOwn(catalog("sa-shared", sha = "a".repeat(64)))
         val catalog = ScriptCatalog(context)
         val entry = catalog.cached()!!.single()
         val installed = catalog.install(entry, "-- @command\nlog('v1')")
@@ -943,7 +944,7 @@ class ScriptActionsTest {
     /** An update whose setup has ended, and Undo: the older version has the data it was set up with, and runs at once. */
     @Test
     fun undoOfAnUpdateBringsItsSetupBack() {
-        ScriptCatalog(context).keep(ScriptSources.DEFAULT, catalog("sa-shared", sha = "a".repeat(64)))
+        ScriptCatalog(context).keepOwn(catalog("sa-shared", sha = "a".repeat(64)))
         val catalog = ScriptCatalog(context)
         val entry = catalog.cached()!!.single()
         fun code(n: Int) = "-- @command\n-- @setup $n\nif event and event.name == 'setup' then db.exec('CREATE TABLE data.v AS SELECT $n AS n') end"
@@ -974,7 +975,7 @@ class ScriptActionsTest {
     @Test
     fun aSharedUpdateCutShortIsNoEdit() {
         val catalog = ScriptCatalog(context)
-        catalog.keep(ScriptSources.DEFAULT, catalog("sa-shared", sha = "a".repeat(64)))
+        catalog.keepOwn(catalog("sa-shared", sha = "a".repeat(64)))
         val entry = catalog.cached()!!.single()
         val newer = entry.copy(version = "1.1", sha256 = "b".repeat(64))
         val v2 = "-- @command\nlog('v2')"
@@ -1015,7 +1016,7 @@ class ScriptActionsTest {
      */
     @Test
     fun aSharedScriptCanArriveOff() {
-        ScriptCatalog(context).keep(ScriptSources.DEFAULT, catalog("sa-asks", sha = "c".repeat(64), uses = """"clipboard""""))
+        ScriptCatalog(context).keepOwn(catalog("sa-asks", sha = "c".repeat(64), uses = """"clipboard""""))
         val catalog = ScriptCatalog(context)
         val entry = catalog.cached()!!.single()
         val s =

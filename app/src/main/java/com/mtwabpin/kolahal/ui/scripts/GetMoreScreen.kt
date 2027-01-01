@@ -115,7 +115,7 @@ private val FILTERS = listSaver<SharedFilters, String>(
 )
 
 /**
- * Get more: the plugins and the shaders shared in kolahal-scripts and in the sources you added, in one list. It is the one
+ * Get more: the plugins and the shaders shared in Kolahal's own sources and in those you added, in one list. It is the one
  * place Kolahal gets them from; none come with it. Kolahal's templates are under New plugin instead
  * ([ScriptCatalog.Listing.offered]). Get plugins and Get shaders both open it, with the filter of their [kind] on.
  * - Chips under the search narrow the list ([GetMoreList]): Plugins or Shaders, where each stands, what they are. With none
@@ -293,7 +293,7 @@ private fun aboutShared(kind: SharedKind?, added: Int): String {
     val several = kind?.label?.lowercase() ?: "plugins and shaders"
     return listOfNotNull(
         if (added == 0) "$each here is reviewed before it is added."
-        else "$each in ${ScriptCatalog.SOURCE} is reviewed before it is added. Kolahal doesn't check $several from sources you added.",
+        else "$each in ${ScriptSources.OWN.joinToString(" and ") { it.name }} is reviewed before it is added. Kolahal doesn't check $several from sources you added.",
         "When you install a plugin, you allow what it asks to use; its Access switches change that later."
             .takeIf { kind != SharedKind.SHADER },
         "A shader can only change how the screen looks: it has no files and no network.".takeIf { kind != SharedKind.PLUGIN },
@@ -329,14 +329,14 @@ internal fun stateLabel(state: SharedState?, version: String, requires: String?)
         else -> null
     }
 
-/** The source to name for [e]: one the user added. Null for kolahal-scripts. */
+/** The source to name for [e]: one the user added. Null for one of Kolahal's own. */
 internal fun addedSource(e: ScriptSources.Listed): String? =
-    e.source.takeIf { it != ScriptCatalog.SOURCE }
+    e.source.takeUnless(ScriptSources::isOwn)
 
 /** Under the title of Get more: where it all is shared, with how many sources the user [added]. */
 internal fun sharedIn(added: Int): String =
-    if (added == 0) "Plugins and shaders, shared in ${ScriptCatalog.SOURCE} on GitHub"
-    else "Plugins and shaders, shared in ${ScriptCatalog.SOURCE} and ${ScriptSources.sourceCount(added)} you added"
+    if (added == 0) "Plugins and shaders, shared on GitHub"
+    else "Plugins and shaders, shared on GitHub and in ${ScriptSources.sourceCount(added)} you added"
 
 /**
  * What Get more says when sources couldn't be read ([failed]), and Try again.

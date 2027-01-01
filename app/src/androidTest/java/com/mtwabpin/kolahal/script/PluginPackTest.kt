@@ -9,6 +9,7 @@ import com.mtwabpin.kolahal.data.Backup
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.data.sha256Hex
+import com.mtwabpin.kolahal.keepOwn
 import com.mtwabpin.kolahal.shader.Shaders
 import com.mtwabpin.kolahal.terminal.CodeSave
 import com.mtwabpin.kolahal.terminal.FilesToSave
@@ -65,7 +66,7 @@ class PluginPackTest {
         val item = file("scripts/pk-atoms/pk-atoms.lua", code).put("name", "pk-atoms").put("lang", "lua").put("version", "1.0")
             .put("shaders", JSONArray(shaders.map { (n, text) -> file("scripts/pk-atoms/shaders/$n.agsl", text).put("name", n) }))
             .put("web", JSONArray(listOf(file("scripts/pk-atoms/web/lesson.html", LESSON).put("name", "lesson.html"))))
-        catalog.keep(ScriptSources.DEFAULT, JSONObject().put("format", 1).put("scripts", JSONArray(listOf(item))).toString())
+        catalog.keepOwn(JSONObject().put("format", 1).put("scripts", JSONArray(listOf(item))).toString())
         return catalog.cached(ScriptSources.DEFAULT)!!.single()
     }
 

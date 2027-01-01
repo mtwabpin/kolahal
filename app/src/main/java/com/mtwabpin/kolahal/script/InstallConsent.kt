@@ -6,7 +6,7 @@ package com.mtwabpin.kolahal.script
  * `plugin get <name>` ask it, once, and agreeing installs it switched on with all of it allowed. Whoever wants to choose
  * item by item installs from the plugin's page.
  * - It comes from the file ([code]), as what installing grants does, not from the list.
- * - A plugin of kolahal-scripts that has nothing to agree to has none ([of]): it installs at once.
+ * - A plugin of Kolahal's own sources that has nothing to agree to has none ([of]): it installs at once.
  */
 class InstallConsent private constructor(val entry: ScriptCatalog.Entry, val code: String) {
     /** What it may use, by its `@uses` line ([ScriptAccess] names). */
@@ -16,7 +16,7 @@ class InstallConsent private constructor(val entry: ScriptCatalog.Entry, val cod
     val notice: ServiceNotice? = ServiceNotice.of(entry.name, code)
 
     /** The source it is from, when a person added that: Kolahal doesn't check its plugins, so it is always named. */
-    val source: String? = entry.source.takeIf { it != ScriptCatalog.SOURCE }
+    val source: String? = entry.source.takeUnless(ScriptSources::isOwn)
 
     /** The button's words: there is something to allow, or not. */
     val confirm: String = if (uses.isEmpty() && notice == null) "Install" else "Allow and install"

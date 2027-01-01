@@ -220,17 +220,16 @@ internal class GetMoreList(
 }
 
 /**
- * The plugins and shaders of [sources] as one list: one source after the other, and in each its plugins and its shaders
- * together by name. Each of the two keeps its own order.
+ * The plugins and shaders of [sources] as one list: those of Kolahal's own together, then one source after the other, and in
+ * each its plugins and its shaders together by name. Each of the lists keeps its own order.
  */
-internal fun sharedList(sources: List<ScriptCatalog.Listing>): List<ScriptSources.Listed> = sources.flatMap { source ->
-    val plugins = ArrayDeque<ScriptSources.Listed>(source.offered)
-    val shaders = ArrayDeque<ScriptSources.Listed>(source.shaders)
-    buildList {
-        while (plugins.isNotEmpty() && shaders.isNotEmpty())
-            add((if (plugins.first().name <= shaders.first().name) plugins else shaders).removeFirst())
-        addAll(plugins)
-        addAll(shaders)
+internal fun sharedList(sources: List<ScriptCatalog.Listing>): List<ScriptSources.Listed> {
+    val (own, added) = sources.partition { it.source.builtIn }
+    return (listOf(own) + added.map(::listOf)).flatMap { together ->
+        val lists = together.flatMap { listOf<List<ScriptSources.Listed>>(it.offered, it.shaders) }.map(::ArrayDeque)
+        buildList {
+            while (true) add((lists.filter { it.isNotEmpty() }.minByOrNull { it.first().name } ?: break).removeFirst())
+        }
     }
 }
 

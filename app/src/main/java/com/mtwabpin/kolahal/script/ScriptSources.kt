@@ -6,7 +6,7 @@ import java.io.IOException
 import java.net.URI
 
 /**
- * The repositories that Get plugins reads ("sources"). kolahal-scripts is always the first.
+ * The repositories that Get plugins reads ("sources"). Kolahal's own ([OWN]) are always the first, and can't be removed.
  * The user can add others that publish the same index.json on GitHub Pages or any https address.
  * Plain Kotlin with no Android types, so the JVM tests check it (ScriptSourcesTest).
  */
@@ -20,7 +20,9 @@ object ScriptSources {
      */
     data class Source(val name: String, val index: String) {
         val base: String get() = index.removeSuffix(INDEX)
-        val builtIn: Boolean get() = index == DEFAULT.index
+
+        /** One of Kolahal's own ([OWN]). */
+        val builtIn: Boolean get() = OWN.any { it.index == index }
 
         /**
          * Where the files of a list read from [folder] are: `<base><folder>/`, or [base] for null (the
@@ -110,6 +112,21 @@ object ScriptSources {
     /** kolahal-scripts, where every script is reviewed before it is added. */
     val DEFAULT = Source("kolahal-scripts", "https://mtwabpin.github.io/kolahal-scripts/index.json")
 
+    /** kolahal-learn, the lessons: one plugin, with a repository of its own for its size. Reviewed as kolahal-scripts is. */
+    val LEARN = Source("kolahal-learn", "https://mtwabpin.github.io/kolahal-learn/index.json")
+
+    /** Kolahal's own repositories, in order. What is in them is reviewed, and updates by itself. */
+    val OWN = listOf(DEFAULT, LEARN)
+
+    /** The name that the source [name] has now: whoever added one of Kolahal's own by hand, before it came with Kolahal, has it as `owner/name`. */
+    fun nameNow(name: String): String = OWN.firstOrNull { name == "$OWNER/${it.name}" }?.name ?: name
+
+    /** Whose repositories [OWN] are, on GitHub. */
+    private const val OWNER = "mtwabpin"
+
+    /** Whether [name] is one of Kolahal's own sources ([OWN]), and not one the user added. */
+    fun isOwn(name: String): Boolean = OWN.any { it.name == name }
+
     /** What [parse] made of the text typed: a source, or why it isn't one. */
     sealed interface Parsed {
         data class Ok(val source: Source) : Parsed
@@ -173,7 +190,7 @@ object ScriptSources {
      * (`owner/owner.github.io` for the site at its root), otherwise the host and the path without index.json.
      */
     fun nameOf(index: String): String {
-        if (index == DEFAULT.index) return DEFAULT.name
+        OWN.firstOrNull { it.index == index }?.let { return it.name }
         val rest = index.removePrefix("https://").removeSuffix(INDEX).trimEnd('/')
         val host = rest.substringBefore('/')
         val path = rest.substringAfter('/', "")
@@ -184,15 +201,15 @@ object ScriptSources {
         return rest
     }
 
-    /** Every source, in order: kolahal-scripts, then the addresses in [added]. Each one once. */
+    /** Every source, in order: Kolahal's own, then the addresses in [added]. Each one once. */
     fun list(added: List<String>): List<Source> =
-        (listOf(DEFAULT) + added.map { Source(nameOf(it), it) }).distinctBy { it.name }
+        (OWN + added.map { Source(nameOf(it), it) }).distinctBy { it.name }
 
-    /** [added] with [source] at the end. The same list when it is there already, or is kolahal-scripts. */
+    /** [added] with [source] at the end. The same list when it is there already, or is one of Kolahal's own. */
     fun adding(added: List<String>, source: Source): List<String> =
         if (list(added).any { it.name == source.name }) added else added + source.index
 
-    /** [added] without the source named [name] (or with that address). kolahal-scripts can't be removed. */
+    /** [added] without the source named [name] (or with that address). Kolahal's own can't be removed. */
     fun removing(added: List<String>, name: String): List<String> =
         added.filterNot { it == name || nameOf(it) == name }
 

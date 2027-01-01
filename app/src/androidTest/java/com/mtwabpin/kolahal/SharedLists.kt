@@ -72,7 +72,7 @@ class SharedShaderLists : ExternalResource() {
         ScriptCatalog.reader = { url ->
             if (offline) throw java.io.IOException("no network")
             // A source with nothing listed has an empty list, and no list for this version.
-            val empty = """{"format":1,"scripts":[],"shaders":[]}""".takeIf { url == ScriptSources.DEFAULT.index || url == other.index }
+            val empty = NOTHING_SHARED.takeIf { url == other.index || ScriptSources.OWN.any { it.index == url } }
             (served[url] ?: empty ?: throw ScriptSources.Missing("HTTP 404")).toByteArray()
         }
     }
@@ -96,7 +96,8 @@ class SharedShaderLists : ExternalResource() {
         source: ScriptSources.Source = ScriptSources.DEFAULT,
         folder: String? = null,
     ) {
-        catalog.keep(source, serve(*shaders, source = source, folder = folder), folder)
+        val list = serve(*shaders, source = source, folder = folder)
+        if (source == ScriptSources.DEFAULT) catalog.keepOwn(list, folder) else catalog.keep(source, list, folder)
         if (!source.builtIn) catalog.add(source)
         assertEquals(
             shaders.map { it.name },
@@ -125,4 +126,13 @@ class SharedShaderLists : ExternalResource() {
         hadCache?.let { cache.writeBytes(it) } ?: cache.delete()
         prefs.edit { hadFetched?.let { putLong("fetched", it) } ?: remove("fetched") }
     }
+}
+
+/** A source's list with nothing in it. */
+const val NOTHING_SHARED = """{"format":1,"scripts":[],"shaders":[]}"""
+
+/** Keeps [raw] as kolahal-scripts' list, read now, and an empty one of each other of Kolahal's own: so none of them is read online. */
+fun ScriptCatalog.keepOwn(raw: String, folder: String? = null) {
+    keep(ScriptSources.DEFAULT, raw, folder)
+    for (other in ScriptSources.OWN - ScriptSources.DEFAULT) keep(other, NOTHING_SHARED)
 }

@@ -176,8 +176,7 @@ object ShaderUpdates {
             say(context, notRestored(taken.keys, taken.values))
         }
         if (wanted.isEmpty()) return true
-        val source = catalog.sources().firstOrNull { it.builtIn } ?: return true
-        val listing = catalog.listing(source)
+        val listing = catalog.listing(ScriptSources.DEFAULT)
         if (listing.error != null) return false
         val (installed, refused, whole) = each(store, listing.shaders.filter { it.name in wanted }) { e, code ->
             store.install(e, code)

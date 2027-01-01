@@ -29,6 +29,7 @@ import com.mtwabpin.kolahal.script.PlannedRuns
 import com.mtwabpin.kolahal.script.PluginFolders
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptCatalog
+import com.mtwabpin.kolahal.script.ScriptSources
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.script.SecretStore
@@ -162,8 +163,8 @@ internal data class ScriptCopy(
     val shared: ScriptCatalog.Entry? = null,
     val from: String = ScriptCatalog.SOURCE,
 ) {
-    /** The source to name on its card and sheet: one the user added. Null for kolahal-scripts, which is "shared". */
-    val addedSource: String? get() = from.takeIf { it != ScriptCatalog.SOURCE }
+    /** The source to name on its card and sheet: one the user added. Null for Kolahal's own, which are "shared". */
+    val addedSource: String? get() = from.takeUnless(ScriptSources::isOwn)
 
     /** Whether it differs from the shared version, so that Compare has something to show. */
     val differs get() = state != CopyState.UP_TO_DATE

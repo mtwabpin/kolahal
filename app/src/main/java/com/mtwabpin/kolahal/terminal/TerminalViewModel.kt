@@ -198,6 +198,7 @@ class TerminalViewModel(app: Application) :
         override val scriptSources
             get() = scriptActions.scriptCatalog.added()
                 .map(com.mtwabpin.kolahal.script.ScriptSources::nameOf)
+                .filterNot(com.mtwabpin.kolahal.script.ScriptSources::isOwn)
 
         // The same lists as the widget cards and the header ([OwnData]): read again at each write.
         override val feeds get() = ownData.feed.feeds.value.orEmpty()

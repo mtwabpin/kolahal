@@ -445,7 +445,7 @@ class ShaderCommands(
                     StyledText.tag(StyledText.ColorRole.BAD, "needs Kolahal ${e.requires}")
             }
             val desc = listOfNotNull(
-                e.source.takeIf { it != ScriptCatalog.SOURCE }?.let { "from $it" },
+                e.source.takeUnless(ScriptSources::isOwn)?.let { "from $it" },
                 e.title,
                 e.version.ifBlank { null }?.let { "v$it" },
                 e.author.ifBlank { null }?.let { "by $it" },

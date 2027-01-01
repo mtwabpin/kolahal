@@ -12,6 +12,7 @@ import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.data.Stores
 import com.mtwabpin.kolahal.data.sha256Hex
+import com.mtwabpin.kolahal.keepOwn
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
@@ -94,7 +95,7 @@ class PluginModulesKeptTest {
             .put("sha256", sha256Hex(text.toByteArray())).also { served[base + path] = text }
         val item = file("scripts/mk-weather/mk-weather.lua", code).put("name", "mk-weather").put("lang", "lua").put("version", "1.0")
             .put("modules", JSONArray(modules.map { (n, text) -> file("scripts/mk-weather/modules/$n", text).put("name", n) }))
-        catalog.keep(ScriptSources.DEFAULT, JSONObject().put("format", 1).put("scripts", JSONArray(listOf(item))).toString())
+        catalog.keepOwn(JSONObject().put("format", 1).put("scripts", JSONArray(listOf(item))).toString())
         return catalog.cached(ScriptSources.DEFAULT)!!.single()
     }
 
@@ -174,7 +175,7 @@ class PluginModulesKeptTest {
             val base = JSONObject().put("name", "mk-weather").put("lang", "lua").put("path", "scripts/mk-weather/mk-weather.lua")
                 .put("size", 1).put("sha256", "0".repeat(64)).put("version", "1.0")
             base.put("modules", JSONArray(listOf(JSONObject().put("name", bad).put("path", "scripts/mk-weather/modules/$bad").put("size", 1).put("sha256", "0".repeat(64)))))
-            catalog.keep(ScriptSources.DEFAULT, JSONObject().put("format", 1).put("scripts", JSONArray(listOf(base))).toString())
+            catalog.keepOwn(JSONObject().put("format", 1).put("scripts", JSONArray(listOf(base))).toString())
             assertEquals(bad, emptyList<String>(), catalog.cached(ScriptSources.DEFAULT).orEmpty().map { it.name })
         }
     }

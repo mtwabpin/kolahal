@@ -18,13 +18,13 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Shared plugins update by themselves:
- * - Only copies installed from kolahal-scripts ([ScriptCatalog.SOURCE]) that nobody edited, to the
+ * - Only copies installed from Kolahal's own sources ([ScriptSources.OWN]) that nobody edited, to the
  *   list's newer version, unless that one needs a newer Kolahal ([toUpdate]). A source the user added
- *   is never read for it.
+ *   is never read for it, and of Kolahal's own those after kolahal-scripts only with a plugin from there ([alsoRead]).
  * - At most once a day, when home shows ([homeShown]): at a start, and each time it comes back to the
  *   front. No job runs in the background. A check that fails (offline, a list that can't be read)
  *   says nothing and doesn't count: the next time home shows tries again, after [RETRY_MS].
- * - The list is read once for everything that updates from it ([updaters]): the plugins here, and shaders ([ShaderUpdates]).
+ * - kolahal-scripts' list is read once for everything that updates from it ([updaters]): the plugins here, and shaders ([ShaderUpdates]).
  * - Each update is [ScriptCatalog.install], as Update in Get plugins does, with the same checks:
  *   the file against the list's SHA-256, its `@uses` against the list's. What the new version newly
  *   declares starts off, with a line to allow it, and a changed About this service switches it off to
@@ -43,6 +43,9 @@ object PluginUpdates {
 
     /** The check waits this long after home shows: never while home draws its first frame. */
     private const val DELAY_MS = 10_000L
+
+    /** What an update needs on the storage beside its files: the plugin's new record and row. */
+    private const val SPARE = 2L * 1024 * 1024
 
     /** When the last check that read the list ended, in [Stores.WORKER]: about this phone. */
     private const val CHECKED = "plugin-updates:checked"
@@ -73,7 +76,7 @@ object PluginUpdates {
 
     /**
      * The [installed] plugins that update, each with its entry in the official [list]: copies
-     * installed from kolahal-scripts ([originOf]: what was recorded at install), not edited since,
+     * installed from that one of Kolahal's own sources ([originOf]: what was recorded at install), not edited since,
      * whose entry has other code or files ([ScriptCatalog.Entry.stamp]) in the same language, and doesn't need a Kolahal newer
      * than [kolahal]. Not to a version that the user undid ([UndoneUpdate]). A plugin the list no longer has, or one from a
      * source the user added, stays.
@@ -84,18 +87,23 @@ object PluginUpdates {
         list: List<ScriptCatalog.Entry>,
         kolahal: String,
     ): List<Pair<Script, ScriptCatalog.Entry>> {
-        val official = list.filter { it.source == ScriptCatalog.SOURCE }.associateBy { it.name }
+        val official = list.filter { ScriptSources.isOwn(it.source) }.associateBy { it.key }
         return installed.mapNotNull { s ->
-            val e = official[s.name] ?: return@mapNotNull null
             val origin = originOf(s.name) ?: return@mapNotNull null
-            val updates = origin.source == ScriptCatalog.SOURCE &&
-                    !origin.edited(s) &&
+            val e = official["${origin.source}/${s.name}"] ?: return@mapNotNull null
+            val updates = !origin.edited(s) &&
                     e.stamp != origin.sha256 &&
                     e.stamp != origin.undone &&
                     e.lang == s.lang &&
                     (e.requires == null || !ScriptMeta.isNewer(e.requires, kolahal))
             if (updates) s to e else null
         }
+    }
+
+    /** Of Kolahal's own sources, those after kolahal-scripts that one of the plugins [installed] is from: their lists are read too. */
+    internal fun alsoRead(installed: List<Script>, originOf: (String) -> ScriptCatalog.Origin?): List<ScriptSources.Source> {
+        val from = installed.mapNotNullTo(HashSet()) { originOf(it.name)?.source }
+        return (ScriptSources.OWN - ScriptSources.DEFAULT).filter { it.name in from }
     }
 
     /** One updated plugin in the log line: its `@title` (or [name]) and its `@version`, as "Daily mood 2.6". */
@@ -161,26 +169,37 @@ object PluginUpdates {
         runCatching { Class.forName("androidx.test.platform.app.InstrumentationRegistry") }.isSuccess
 
     /**
-     * Updates something from [listing], kolahal-scripts' list as just read, with [catalog] to download from it, and says so in
+     * Updates something from [listing], a list of Kolahal's own as just read, with [catalog] to download from it, and says so in
      * the log. True when no download failed; false to try the whole check again later.
      */
     internal fun interface Updater {
         fun update(context: Context, catalog: ScriptCatalog, listing: ScriptCatalog.Listing): Boolean
     }
 
-    /** What updates from the one read of the list, in order. */
+    /** What updates from the one read of kolahal-scripts' list, in order. */
     private val updaters: List<Updater> = listOf(Updater(::updatePlugins), Updater(ShaderUpdates::update))
 
-    /** Reads kolahal-scripts' list now, for each of the [updaters]. True when it was read and none asks to try again later. */
+    /**
+     * Reads kolahal-scripts' list now, for each of the [updaters], and after it the others with plugins here ([alsoRead]). True when
+     * the first was read and none asks to try again later. One of the others that can't be read waits for the next day's check.
+     */
     private fun check(context: Context): Boolean {
         // The plugins from the library that came with Kolahal until 1.15 update too, once they are recorded.
         if (!LibraryTakeover.once(context)) return false
         val catalog = ScriptCatalog(context)
-        val source = catalog.sources().firstOrNull { it.builtIn } ?: return true
         // Today's list, not the copy kept for an hour.
-        val listing = catalog.listing(source, refresh = true)
+        val listing = catalog.listing(ScriptSources.DEFAULT, refresh = true)
         if (listing.error != null) return false
-        return allDone(updaters.map { u -> { u.update(context, catalog, listing) } })
+        val others = alsoRead(ScriptRepository.get(context).all(), catalog::origin)
+        return allDone(
+            updaters.map { u -> { u.update(context, catalog, listing) } } +
+                others.map { source ->
+                    {
+                        val other = catalog.listing(source, refresh = true)
+                        other.error != null || updatePlugins(context, catalog, other)
+                    }
+                }
+        )
     }
 
     /** Runs each of [updates], also after one that failed. True when none asks to try again later. */
@@ -200,6 +219,8 @@ object PluginUpdates {
         var failed = false
         val waiting = ArrayList<Pair<String, Pair<String, LogContext>>>()
         val updated = due.mapNotNull { (_, e) ->
+            // On a full phone it would be downloaded for nothing, and again at each try. The next day's check looks again.
+            if (context.filesDir.usableSpace < e.files.sumOf { it.size } + SPARE) return@mapNotNull null
             try {
                 val code = catalog.download(e)
                 val script = catalog.install(e, code, switchOn = false, files = catalog.downloadFiles(e, code))

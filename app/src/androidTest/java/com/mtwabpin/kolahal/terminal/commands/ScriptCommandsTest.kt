@@ -16,6 +16,7 @@ import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.data.Stores
+import com.mtwabpin.kolahal.keepOwn
 import com.mtwabpin.kolahal.script.DbGate
 import com.mtwabpin.kolahal.script.PluginDb
 import com.mtwabpin.kolahal.script.ScriptAccess
@@ -638,7 +639,7 @@ class ScriptCommandsTest {
 
     /**
      * `script source add` adds a source with a warning and reads it; `script sources` lists it after
-     * kolahal-scripts; `script source rm` removes it, and kolahal-scripts can't be removed.
+     * Kolahal's own; `script source rm` removes it, and Kolahal's own can't be removed.
      */
     @Test
     fun sourcesAreAddedListedAndRemoved() {
@@ -666,9 +667,9 @@ class ScriptCommandsTest {
 
             val listed = lines("script sources").drop(1)
             assertEquals(
-                listOf(ScriptCatalog.SOURCE, "sctestowner/scripts"),
+                listOf("kolahal-scripts", "kolahal-learn", "sctestowner/scripts"),
                 listed.map { com.mtwabpin.kolahal.data.StyledText.plain(it.text) })
-            val desc = listed[1].ctx.values[LogContext.DESC].orEmpty()
+            val desc = listed.last().ctx.values[LogContext.DESC].orEmpty()
             assertTrue(
                 desc,
                 desc.startsWith("${source.index} · not checked by Kolahal · 1 plugin · read ")
@@ -678,6 +679,8 @@ class ScriptCommandsTest {
                 listOf("${ScriptCatalog.SOURCE} can't be removed"),
                 run("script source rm ${ScriptCatalog.SOURCE}")
             )
+            assertEquals(listOf("kolahal-learn can't be removed"), run("script source rm mtwabpin/kolahal-learn"))
+            assertEquals(listOf("kolahal-learn is a source already"), run("script source add mtwabpin/kolahal-learn"))
             assertEquals(
                 listOf("No source 'nobody/here'\n'plugin sources' lists them"),
                 run("script source rm nobody/here")
@@ -709,7 +712,7 @@ class ScriptCommandsTest {
         val hadCache = cache.takeIf { it.exists() }?.readBytes()
         val hadFetched = prefs.getLong("fetched", -1).takeIf { it >= 0 }
         try {
-            catalog.keep(ScriptSources.DEFAULT, listed("sctestsun"))
+            catalog.keepOwn(listed("sctestsun"))
             catalog.keep(source, listed("sctestsun", "sctestmoon"))
             catalog.add(source)
             val from = logs.maxId()

@@ -225,13 +225,14 @@ class GetMoreListTest {
 
     // ---- the list ----------------------------------------------------------------------------
 
-    /** One source after the other; in each, plugins and shaders by name. */
+    /** Kolahal's own sources as one, then one added source after the other; in each, plugins and shaders by name. */
     @Test
     fun theTwoKindsAreOneListByName() {
-        val source = ScriptSources.DEFAULT
-        val own = ScriptCatalog.Listing(source, listOf(joke, tide), null, null, shaders = listOf(rain, waves))
+        val own = ScriptCatalog.Listing(ScriptSources.DEFAULT, listOf(joke, tide), null, null, shaders = listOf(rain, waves))
+        val learn = ScriptCatalog.Listing(ScriptSources.LEARN, listOf(plugin("learn")), null, null)
+        val source = (ScriptSources.parse("alice/shaders") as ScriptSources.Parsed.Ok).source
         val added = ScriptCatalog.Listing(source, emptyList(), null, null, shaders = listOf(shader("aurora")))
-        assertEquals(listOf("joke", "rain", "tide", "waves", "aurora"), sharedList(listOf(own, added)).map { it.name })
+        assertEquals(listOf("joke", "learn", "rain", "tide", "waves", "aurora"), sharedList(listOf(own, learn, added)).map { it.name })
     }
 
     /** A plugin and a shader of one source can have the same name. */

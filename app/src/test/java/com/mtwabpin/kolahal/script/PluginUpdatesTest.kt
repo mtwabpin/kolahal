@@ -65,6 +65,31 @@ class PluginUpdatesTest {
         assertEquals(list.single(), PluginUpdates.toUpdate(listOf(mood), origins(installedFrom(mood)), list, "1.1.0").single().second)
     }
 
+    /** One of Kolahal's other sources updates its own plugins, and no other's of the same name. Its list is read only with one from there. */
+    @Test
+    fun aPluginOfKolahalsOtherSourceUpdatesToo() {
+        val learn = script("learn")
+        val theirs = entry("learn", source = ScriptSources.LEARN.name)
+        val here = origins(installedFrom(learn, source = ScriptSources.LEARN.name))
+        assertEquals(listOf("learn"), due(listOf(learn), here, listOf(theirs)))
+        assertEquals(emptyList<String>(), due(listOf(learn), here, listOf(entry("learn"))))
+        assertEquals(emptyList<String>(), due(listOf(learn), origins(installedFrom(learn)), listOf(theirs)))
+        assertEquals(listOf(ScriptSources.LEARN), PluginUpdates.alsoRead(listOf(learn), here))
+        assertEquals(emptyList<ScriptSources.Source>(), PluginUpdates.alsoRead(listOf(learn), origins(installedFrom(learn))))
+        assertEquals(emptyList<ScriptSources.Source>(), PluginUpdates.alsoRead(listOf(learn), origins()))
+    }
+
+    /** Who added kolahal-learn by hand, before it came with Kolahal, has a record with the name it had then. */
+    @Test
+    fun aCopyFromBeforeTheSourceWasKolahalsOwnUpdatesToo() {
+        val learn = script("learn")
+        val was = ScriptCatalog.originIn(ScriptCatalog.Origin(old, learn.code, "mtwabpin/kolahal-learn").text())!!
+        assertEquals(ScriptSources.LEARN.name, was.source)
+        assertEquals(listOf("learn"), due(listOf(learn), origins("learn" to was), listOf(entry("learn", source = ScriptSources.LEARN.name))))
+        assertEquals("alice/scripts", ScriptSources.nameNow("alice/scripts"))
+        assertEquals("alice/kolahal-learn", ScriptSources.nameNow("alice/kolahal-learn"))
+    }
+
     @Test
     fun anEditedCopyStays() {
         val mood = script("mood")

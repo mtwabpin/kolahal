@@ -61,6 +61,7 @@ class SharedPlugins : ExternalResource() {
             when {
                 file != null -> code(file)
                 url == ScriptSources.DEFAULT.index -> list()
+                ScriptSources.OWN.any { it.index == url } -> NOTHING_SHARED
                 else -> throw ScriptSources.Missing("HTTP 404")
             }.toByteArray()
         }
@@ -69,7 +70,7 @@ class SharedPlugins : ExternalResource() {
     /** The list has the plugins with these [names], in the versions here, and is kept. */
     fun listed(vararg names: String) {
         listed = names.map(::named)
-        catalog.keep(ScriptSources.DEFAULT, list())
+        catalog.keepOwn(list())
     }
 
     private fun list(): String {

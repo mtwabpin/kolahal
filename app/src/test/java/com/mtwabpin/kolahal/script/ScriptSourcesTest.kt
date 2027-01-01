@@ -115,23 +115,32 @@ class ScriptSourcesTest {
         assertTrue(bad("alice/..").startsWith("Enter owner/name"))
     }
 
-    /** kolahal-scripts is first and is never added twice; each source is there once, in the order added. */
+    /** Kolahal's own are first and are never added twice; each source is there once, in the order added. */
     @Test
-    fun kolahalScriptsComesFirst() {
-        assertEquals(listOf(ScriptSources.DEFAULT), ScriptSources.list(emptyList()))
+    fun kolahalsOwnComeFirst() {
+        val own = listOf(ScriptSources.DEFAULT, ScriptSources.LEARN)
+        assertEquals(own, ScriptSources.list(emptyList()))
         assertEquals(ScriptSources.DEFAULT, ok("mtwabpin/kolahal-scripts"))
         val added = ScriptSources.adding(ScriptSources.adding(emptyList(), alice), bob)
         assertEquals(listOf(alice.index, bob.index), added)
         assertSame(added, ScriptSources.adding(added, alice))
         assertEquals(added, ScriptSources.adding(added, ScriptSources.DEFAULT))
-        assertEquals(listOf(ScriptSources.DEFAULT, alice, bob), ScriptSources.list(added))
-        assertEquals(
-            listOf(ScriptSources.DEFAULT, alice, bob),
-            ScriptSources.list(added + alice.index)
-        )
+        assertEquals(own + listOf(alice, bob), ScriptSources.list(added))
+        assertEquals(own + listOf(alice, bob), ScriptSources.list(added + alice.index))
     }
 
-    /** A source is removed by its name, its address or what added it. kolahal-scripts stays. */
+    /** kolahal-learn was a source to add before it came with Kolahal: who added it has it once, as Kolahal's own. */
+    @Test
+    fun oneAddedBeforeItWasKolahalsOwnIsThereOnce() {
+        val learn = ok("mtwabpin/kolahal-learn")
+        assertEquals(ScriptSources.LEARN, learn)
+        assertTrue(learn.builtIn && ScriptSources.isOwn(learn.name))
+        assertFalse(alice.builtIn || ScriptSources.isOwn(alice.name))
+        assertEquals(listOf(ScriptSources.DEFAULT, learn, alice), ScriptSources.list(listOf(learn.index, alice.index)))
+        assertEquals(emptyList<String>(), ScriptSources.adding(emptyList(), learn))
+    }
+
+    /** A source is removed by its name, its address or what added it. Kolahal's own stay. */
     @Test
     fun removing() {
         val added = listOf(alice.index, bob.index)

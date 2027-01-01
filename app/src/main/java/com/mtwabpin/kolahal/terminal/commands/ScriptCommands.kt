@@ -442,7 +442,7 @@ class ScriptCommands(
                     )
                 }
                 val desc = listOfNotNull(
-                    e.source.takeIf { it != ScriptCatalog.SOURCE }?.let { "from $it" },
+                    e.source.takeUnless(ScriptSources::isOwn)?.let { "from $it" },
                     e.title,
                     e.version.ifBlank { null }?.let { "v$it" },
                     e.author.ifBlank { null }?.let { "by $it" },
@@ -492,7 +492,10 @@ class ScriptCommands(
         val entry = ScriptSources.pick(listings.flatMap { it.entries }, ref, sources)
             ?: return if (listings.any { it.error == ScriptCatalog.UNREACHABLE && it.readAt == null }) {
                 error(ScriptCatalog.OFFLINE)
-            } else error("No shared plugin '$ref'\n'plugin get' lists them", copy("plugin get"))
+            } else {
+                val unread = listings.filter { it.error != null && it.readAt == null }.map { "Can't read ${it.source.name}: ${it.error}" }
+                error((listOf("No shared plugin '$ref'") + unread + "'plugin get' lists them").joinToString("\n"), copy("plugin get"))
+            }
         // The source whose list was read only from the copy kept, and why. Null when it was read now.
         val unread = listings.firstOrNull { it.source.name == entry.source }?.error
         when (catalog.state(entry, scripts.all())) {
@@ -629,11 +632,7 @@ class ScriptCommands(
 
             in CommandParsing.REMOVE -> {
                 if (what.isEmpty()) return error("Usage: plugin source rm <name>")
-                if (ScriptSources.find(
-                        catalog.sources(),
-                        what
-                    )?.builtIn == true
-                ) return error("${ScriptCatalog.SOURCE} can't be removed")
+                ScriptSources.find(catalog.sources(), what)?.takeIf { it.builtIn }?.let { return error("${it.name} can't be removed") }
                 val removed = catalog.remove(what)
                     ?: return error("No source '$what'\n'plugin sources' lists them", copy("plugin sources"))
                 info("Removed ${removed.name}\nThe plugins you installed from it stay")

@@ -23,10 +23,10 @@ import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Plugins shared in kolahal-scripts and in the sources the user added ([ScriptSources]): the one place Kolahal gets plugins
+ * Plugins shared in Kolahal's own sources and in those the user added ([ScriptSources]): the one place Kolahal gets plugins
  * from. Used by Plugins → Get plugins, and by `plugin get`.
  * - Each repository's GitHub Action checks its scripts. It publishes index.json, with each file's
- *   SHA-256, on GitHub Pages. Only kolahal-scripts is reviewed before a script is added.
+ *   SHA-256, on GitHub Pages. Only Kolahal's own are reviewed before a script is added.
  * - This class reads each list only when asked and keeps it for an hour. A source that can't be
  *   read keeps its last list, with the error, and the other sources still show. kolahal-scripts' list
  *   is also read once a day, for the plugins that update by themselves ([PluginUpdates]).
@@ -135,7 +135,7 @@ class ScriptCatalog(private val context: Context) {
             )
         }
 
-    /** Every source in order: kolahal-scripts first. */
+    /** Every source in order: Kolahal's own first. */
     fun sources(): List<ScriptSources.Source> = ScriptSources.list(added())
 
     /** Adds [source] at the end. False when it is a source already. */
@@ -194,13 +194,13 @@ class ScriptCatalog(private val context: Context) {
     private fun cacheFile(s: ScriptSources.Source) =
         File(
             context.filesDir,
-            if (s.builtIn) "script-catalog.json" else "script-catalog-${
+            if (s == ScriptSources.DEFAULT) "script-catalog.json" else "script-catalog-${
                 sha256Hex(s.index.toByteArray()).take(16)
             }.json"
         )
 
     private fun fetchedKey(s: ScriptSources.Source) =
-        if (s.builtIn) "fetched" else "fetched:${s.index}"
+        if (s == ScriptSources.DEFAULT) "fetched" else "fetched:${s.index}"
 
     /** When the list kept of [s] was read; null when none is kept, also when only its time is left. */
     private fun readAt(s: ScriptSources.Source) = prefs.getLong(fetchedKey(s), 0).takeIf { it > 0 && cacheFile(s).exists() }
@@ -741,7 +741,7 @@ class ScriptCatalog(private val context: Context) {
             return Origin(
                 m["sha256"]?.toString() ?: return null,
                 m["code"]?.toString() ?: return null,
-                m["source"]?.toString() ?: SOURCE,
+                m["source"]?.toString()?.let(ScriptSources::nameNow) ?: SOURCE,
                 texts(m["modules"]),
                 texts(m["webSums"]).ifEmpty { PluginPack.sumsOf(web) },
                 web,

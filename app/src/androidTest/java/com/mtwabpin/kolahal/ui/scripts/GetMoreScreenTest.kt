@@ -59,6 +59,8 @@ import com.mtwabpin.kolahal.data.Keys
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.eventually
+import com.mtwabpin.kolahal.NOTHING_SHARED
+import com.mtwabpin.kolahal.keepOwn
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptCatalog
 import com.mtwabpin.kolahal.script.ScriptSources
@@ -297,7 +299,7 @@ class GetMoreScreenTest {
 
     /** The list as last downloaded a moment ago: kept for an hour, so it is read without going online. */
     private fun listed(vararg shared: Shared) {
-        catalog.keep(ScriptSources.DEFAULT, json(*shared))
+        catalog.keepOwn(json(*shared))
         assertEquals(shared.map { it.name }, catalog.cached()?.map { it.name })
     }
 
@@ -309,7 +311,7 @@ class GetMoreScreenTest {
     private fun listedBoth(plugins: List<Shared>, shaders: List<ListedShader>) {
         // The shaders' files, and their names to clean up after.
         lists.serve(*shaders.toTypedArray())
-        catalog.keep(ScriptSources.DEFAULT, json(*plugins.toTypedArray(), shaders = shaders))
+        catalog.keepOwn(json(*plugins.toTypedArray(), shaders = shaders))
         assertEquals(shaders.map { it.name }, catalog.cachedShaders().map { it.name })
     }
 
@@ -403,7 +405,7 @@ class GetMoreScreenTest {
                 "Needs 99.0"
             )
         )
-        compose.onNodeWithText("Plugins and shaders, shared in ${ScriptCatalog.SOURCE} on GitHub").assertExists()
+        compose.onNodeWithText("Plugins and shaders, shared on GitHub").assertExists()
     }
 
     /** Kolahal's own plugins are shared as any other. Its templates are left out, as New plugin has them. */
@@ -411,12 +413,12 @@ class GetMoreScreenTest {
     fun templatesAreLeftOut() {
         fun own(name: String, title: String) =
             Shared(name, ScriptLang.LUA, title, "By Kolahal", "Kolahal", "1.0", emptyList(), "log('$name')")
-        catalog.keep(ScriptSources.DEFAULT, json(tide, own("gsown", "The weather here"), own("template-page", "Page template")))
+        catalog.keepOwn(json(tide, own("gsown", "The weather here"), own("template-page", "Page template")))
         show()
         compose.waitForNode(row("Tide times", "gstide.lua · command", "The next high and low tide"))
         compose.onNodeWithText("The weather here").performScrollTo().assertExists()
         compose.onNodeWithText("Page template").assertDoesNotExist()
-        assertEquals(listOf("gstide", "gsown"), catalog.listings().single().offered.map { it.name })
+        assertEquals(listOf("gstide", "gsown"), catalog.listings().flatMap { it.offered }.map { it.name })
     }
 
     /**
@@ -447,7 +449,7 @@ class GetMoreScreenTest {
     /** An empty list says nothing is shared yet. */
     @Test
     fun anEmptyListSaysSo() {
-        catalog.keep(ScriptSources.DEFAULT, json())
+        catalog.keepOwn(json())
         assertEquals(emptyList<ScriptCatalog.Entry>(), catalog.cached())
         lateinit var vm: TerminalViewModel
         compose.runOnUiThread { vm = vms.terminal(app); vm.openScreen(Screen.GET_SCRIPTS) }
@@ -485,7 +487,10 @@ class GetMoreScreenTest {
         cacheFile.delete()
         var offline = true
         val before = ScriptCatalog.reader
-        ScriptCatalog.reader = { if (offline) throw java.net.UnknownHostException("no network") else json(tide).toByteArray() }
+        ScriptCatalog.reader = { url ->
+            if (offline) throw java.net.UnknownHostException("no network")
+            (if (url.startsWith(ScriptSources.DEFAULT.base)) json(tide) else NOTHING_SHARED).toByteArray()
+        }
         try {
             lateinit var vm: TerminalViewModel
             compose.runOnUiThread { vm = vms.terminal(app); vm.openScreen(Screen.GET_SCRIPTS) }
@@ -1505,10 +1510,10 @@ class GetMoreScreenTest {
             )
         )
         compose.waitForNode(row("Moon phase", "Tonight's moon · From gsowner/gsscripts"))
-        compose.onNodeWithText("Plugins and shaders, shared in ${ScriptCatalog.SOURCE} and 1 source you added")
+        compose.onNodeWithText("Plugins and shaders, shared on GitHub and in 1 source you added")
             .assertExists()
         compose.onNodeWithText(
-            "Every plugin in ${ScriptCatalog.SOURCE} is reviewed",
+            "Every plugin in ${ScriptCatalog.SOURCE} and kolahal-learn is reviewed",
             substring = true
         ).assertExists()
         shot(compose.onRoot(), "get-more-scripts-two-sources.png")
