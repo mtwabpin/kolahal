@@ -202,6 +202,32 @@ class PluginWindowsTest {
                 LogRepository.get(context).recent(20, afterId = logLines.start).any { StyledText.plain(it.text).startsWith("Slow page is ready") }
             }
             stays("the other window stays in front") { resumedNow(PluginPageActivity::class.java) === front }
+
+            // Seen from Recents and closed, it isn't ready any more: opened again, it runs.
+            tasksOf(PluginPageActivity::class.java).first { it.taskInfo?.baseIntent?.data == PluginPageActivity.address("ppslow") }.moveToFront()
+            val slow = window("ppslow")
+            compose.waitForIdle()
+            back(slow)
+            waitUntil("its window closes") { slow.isDestroyed }
+            vm.runCommand("gui ppslow")
+            window("ppslow")
+            assertNull("it loads", subtitle(vm, "ppslow"))
+            waitUntil("and runs", 30_000) { subtitle(vm, "ppslow") == "opened" }
+        }
+    }
+
+    /** A plugin that is renamed while its page is open: the page's window closes, and the page opens under the new name. */
+    @Test
+    fun aRenamedPluginsWindowCloses() {
+        plugin("ppone", "Page one")
+        scripts.byName("ppnamed")?.let { scripts.delete(it.id) }
+        home { vm ->
+            val one = open(vm, "ppone")
+            vm.runCommand("plugin rename ppone ppnamed")
+            waitUntil("its window closes") { one.isDestroyed }
+            assertNull(vm.pluginPage("ppone").value)
+            val named = open(vm, "ppnamed")
+            stays("the one of the new name stays") { resumedNow(PluginPageActivity::class.java) === named }
         }
     }
 

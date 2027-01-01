@@ -907,6 +907,48 @@ class PluginPageTest {
     }
 
     /**
+     * With a page opened from it on top, a page opened anew starts at its top as well, while Back to it finds it where it was
+     * scrolled to.
+     */
+    @Test
+    fun aPageOpenedAnewFromUnderAnotherStartsAtItsTop() {
+        script(
+            "ppunder",
+            """
+            -- @command
+            -- @page
+            if args[1] == "row" then
+              page.show{ title = "One row", cards = { { kind = "text", text = "Alone" } } }
+            else
+              local items = {}
+              for i = 1, 40 do items[i] = { title = "Row " .. i, tap = { args = "row", page = "plugin" } } end
+              page.show{ title = "Page " .. (args[1] or ""), cards = { { kind = "list", items = items } } }
+            end
+            """.trimIndent(),
+        )
+        home { vm ->
+            vm.runCommand("gui ppunder one")
+            val window = resumed(PluginPageActivity::class.java)
+            waitUntil("the list shows", 30_000) { compose.onAllNodesWithText("Row 1").fetchSemanticsNodes().isNotEmpty() }
+            fun openRow() {
+                compose.onNodeWithTag(PAGE_CARDS_TAG).performScrollToNode(hasText("Row 30"))
+                compose.onNodeWithText("Row 30").performClick()
+                waitUntil("the row's page shows", 30_000) { shown(vm) == ("One row" to 1) }
+                compose.waitForIdle()
+            }
+            openRow()
+            instrumentation.runOnMainSync { window.onBackPressedDispatcher.onBackPressed() }
+            waitUntil("Back leads to the list") { shown(vm) == ("Page one" to 0) }
+            compose.waitForIdle()
+            compose.onNodeWithText("Row 30").assertIsDisplayed()
+            openRow()
+            vm.runCommand("gui ppunder two")
+            waitUntil("page two shows", 30_000) { shown(vm) == ("Page two" to 0) }
+            waitUntil("page two starts at its top") { runCatching { compose.onNodeWithText("Row 1").assertIsDisplayed() }.isSuccess }
+        }
+    }
+
+    /**
      * A page with a `back` runs it as Back takes away the page over it, however new it is: what was changed there shows at once. The
      * run's label is "Back".
      */

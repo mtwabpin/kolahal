@@ -18,6 +18,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.mtwabpin.kolahal.MainActivity
+import com.mtwabpin.kolahal.data.Script
+import com.mtwabpin.kolahal.data.ScriptRepository
 import com.mtwabpin.kolahal.terminal.Navigation
 import com.mtwabpin.kolahal.terminal.PluginPageStack
 import com.mtwabpin.kolahal.terminal.PluginPageState
@@ -27,9 +29,11 @@ import com.mtwabpin.kolahal.ui.home.WindowQuestions
 import com.mtwabpin.kolahal.ui.theme.Term
 import com.mtwabpin.kolahal.ui.widgets.PluginOwner
 import com.mtwabpin.kolahal.ui.widgets.PluginPageScreen
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * A plugin's page (`page.show`, [PluginPageScreen]) in a window of its own: one for each plugin, as the
@@ -45,6 +49,7 @@ import kotlinx.coroutines.launch
  *   and runs the plugin ([com.mtwabpin.kolahal.terminal.PluginPageRuns]).
  * - Back goes through the plugin's pages, one over another; on the first it closes the window and its card. The
  *   first page's Back is Android's, with its own animation, unless a run is on ([LocalFirstPage]).
+ * - Renaming the plugin closes it: the page has another address then.
  * - Going home leaves it as it is. Built again in a new process (from Recents, after Android stopped Kolahal), it
  *   shows the page it had; without one (it was loading, or the phone restarted) it runs the plugin again.
  */
@@ -71,7 +76,17 @@ class PluginPageActivity : WindowActivity() {
         lifecycleScope.launch {
             vm.widgetScripts.map { PluginOwner.window(script, it) }.distinctUntilChanged().collect(::nameWindow)
         }
+        // Renamed, the plugin's page has another address, and nothing in this window finds the plugin any more.
+        lifecycleScope.launch { vm.scriptList.collect { if (renamed(it)) close() } }
         setWindowContent { Page() }
+    }
+
+    /** Whether the plugin that showed this window's page has another name now. [list] can be a moment old, so the plugin is asked too. */
+    private suspend fun renamed(list: List<Script>): Boolean {
+        val id = vm.pluginPage(script).value?.let { it.id ?: it.under.lastOrNull()?.id } ?: return false
+        if (list.none { it.id == id && it.name != script }) return false
+        val name = withContext(Dispatchers.IO) { ScriptRepository.get(this@PluginPageActivity).byId(id)?.name }
+        return name != null && name != script
     }
 
     /** The plugin's page was opened again: the window shows it already. */

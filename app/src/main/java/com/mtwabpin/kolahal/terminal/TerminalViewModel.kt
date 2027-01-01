@@ -615,6 +615,7 @@ class TerminalViewModel(app: Application) :
                     intent.getStringExtra(PluginPages.EXTRA_INSTANCE).orEmpty(),
                     intent.getStringArrayListExtra(PluginPages.EXTRA_SAID).orEmpty(),
                     intent.getStringExtra(PluginPages.EXTRA_RUN),
+                    intent.getLongExtra(PluginPages.EXTRA_ID, -1L).takeIf { it >= 0 },
                 )
                 return
             }
@@ -2054,6 +2055,7 @@ class TerminalViewModel(app: Application) :
     /** [script]'s [window] started (true) or stopped. */
     fun onPluginPageStarted(script: String, window: Any, on: Boolean) {
         pluginWindows.started(script, window, on)
+        if (on) pluginPages.seen(script)
         pagesShownAgain()
     }
 

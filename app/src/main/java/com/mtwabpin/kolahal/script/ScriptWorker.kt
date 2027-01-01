@@ -466,7 +466,7 @@ internal object ScriptRun {
             if (pageRun) {
                 val json = host.pageJson
                 val said = if (json == null) PluginPages.said(host.said(), failed) else emptyList()
-                PluginPages.ended(ctx, name, args, json, widgetId, said, inputData.getString(ScriptWorker.KEY_PAGE_RUN))
+                PluginPages.ended(ctx, name, args, json, widgetId, said, inputData.getString(ScriptWorker.KEY_PAGE_RUN), script?.id)
             }
         }
         // The sheet's answer: an error that ended the run, else what form.error said last.
@@ -507,7 +507,7 @@ internal object ScriptRun {
         if (inputData.getBoolean(ScriptWorker.KEY_FORM, false)) answer?.failed = line.substringBefore('\n')
         if (inputData.getBoolean(ScriptWorker.KEY_PAGE, false)) PluginPages.ended(
             ctx, script.name, inputData.getNullableStringArray(ScriptWorker.KEY_ARGS)?.filterNotNull().orEmpty(), null, "",
-            listOf(line.substringBefore('\n')), inputData.getString(ScriptWorker.KEY_PAGE_RUN),
+            listOf(line.substringBefore('\n')), inputData.getString(ScriptWorker.KEY_PAGE_RUN), script.id,
         )
     }
 

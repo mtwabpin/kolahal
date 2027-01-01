@@ -326,6 +326,11 @@ class PluginPageRunsTest {
         assertNull(PluginPageStack.kept(null))
         val top = repo.copy(under = emptyList())
         assertEquals(repo, PluginPageStack.restored(top, PluginPageStack.saved(repo)))
+        // With the number each opened with, and the id of the plugin: Back finds the page under as it was, and its web card its data.
+        val first = list.copy(opening = 3, id = 12)
+        val second = PluginPageStack.push(first, "repo neovim", opening = 4).copy(page = repo.page, busy = false, shownAt = 8_000L, id = 12)
+        val back = PluginPageStack.restoredTop(PluginPageStack.savedTop(second), 8_000L)!!
+        assertEquals(second, PluginPageStack.restored(back, PluginPageStack.saved(second)))
         assertEquals(top, PluginPageStack.restored(top, null))
         val saved = PluginPageStack.saved(PluginPageStack.push(repo, "x").copy(page = list.page))
         val garbled = ArrayList(saved).apply { set(1, "not a page") }
@@ -370,12 +375,12 @@ class PluginPageRunsTest {
         }
         // Under a page as big, one of the three pages under fits.
         val underBig = PluginPageStack.saved(stack(big))
-        assertEquals("one of the three pages under", 3, underBig.size)
+        assertEquals("one of the three pages under, four words each", 4, underBig.size)
         assertEquals("page 3", underBig[0])
         // Under a small page, two fit, and three do not.
         val underSmall = PluginPageStack.saved(stack("Top"))
-        assertEquals("two of the three pages under", 6, underSmall.size)
-        assertEquals(listOf("page 2", "page 3"), listOf(underSmall[0], underSmall[3]))
+        assertEquals("two of the three pages under", 8, underSmall.size)
+        assertEquals(listOf("page 2", "page 3"), listOf(underSmall[0], underSmall[4]))
     }
 
     /**

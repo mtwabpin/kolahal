@@ -21,7 +21,8 @@ import java.util.concurrent.TimeUnit
 /**
  * Home's answers to what the page of one web card asks of its plugin's data ([WebAsk]): the plugin's store, and whether a
  * query may run.
- * - [plugin] is the card's own, from home. Nothing that the page or its process says can name another.
+ * - [plugin] is the card's own, from home. Nothing that the page or its process says can name another. [of] is the id of the
+ *   plugin whose run showed the page, when that is known: one of the same name that came after it is another plugin.
  * - What came is checked anew here: its shape and size ([WebSaid.read]), and how often it comes ([WebLimits]).
  * - The store is read and written on one thread, in the order it was asked for ([order]), so a page reads what it saved just
  *   before.
@@ -37,6 +38,7 @@ import java.util.concurrent.TimeUnit
 internal class WebData(
     context: Context,
     private val plugin: String,
+    private val of: Long?,
     private val replaced: Int,
     private val send: (number: Int, ok: Boolean, json: SharedMemory?) -> Boolean,
     private val query: (number: Int, id: Long) -> Boolean,
@@ -58,8 +60,8 @@ internal class WebData(
     private val context = context.applicationContext
     private val scripts = ScriptRepository.get(context)
 
-    /** The plugin's id when its page first asked. Once it is deleted another one may get its id, or its name ([plugin]). */
-    private val id: Long? by lazy(LazyThreadSafetyMode.NONE) { scripts.idOf(plugin) }
+    /** The plugin's id, or the one it had as its page first asked. Once it is deleted another one may get its name ([plugin]). */
+    private val id: Long? by lazy(LazyThreadSafetyMode.NONE) { of ?: scripts.idOf(plugin) }
 
     /** An answer, and its JSON in the memory it goes in. */
     private class Packed(val answer: WebAnswer, val memory: SharedMemory?)

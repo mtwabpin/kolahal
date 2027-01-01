@@ -171,7 +171,7 @@ internal val LocalOnPage = compositionLocalOf { false }
  * - [turn]: moves with previous, next and views ([com.mtwabpin.kolahal.terminal.PluginPageState.turn]).
  * - [title]: another one is another page too, as after a tap on a row that shows its page in this one's place.
  */
-internal data class PageKey(val turn: Int, val title: String?)
+internal data class PageKey(val turn: Int, val title: String?, val opening: Int = 0)
 
 /** The [PageKey] of the page a card is on; the same one everywhere else. */
 internal val LocalPageKey = compositionLocalOf { PageKey(0, null) }

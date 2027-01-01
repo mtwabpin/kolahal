@@ -160,6 +160,8 @@ object PluginData {
             throw e
         }
         val files = PluginDataFiles.clear(context, script.id, keepWanted = !deleted)
+        // Before the store is emptied too: what a page saves from here on is refused, and doesn't come after it.
+        if (!deleted) changed(script)
         return Kept(store(context, script).takeAll(), database, files).also { if (!deleted) changed(script) }
     }
 

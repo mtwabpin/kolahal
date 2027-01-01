@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -123,6 +124,7 @@ internal fun ScreenTransition(place: PagePlace, move: () -> ScreenMove, content:
  *   whole page moves as one, as Android's own Settings does.
  * - Each page keeps its saved state (its scroll place, an open search) while a page opened from it
  *   is in front. A page Back leaves, or one another as deep replaces, loses it: it opens afresh.
+ * - [opening]: another number for the same [key] is that page opened anew. It opens afresh too, when another page was over it.
  * - [under] is drawn under the two pages while they change, so what is under the screen doesn't
  *   show through them as they fade.
  * - With Android's animations off, the page changes at once.
@@ -132,11 +134,18 @@ internal fun PageStack(
     key: String,
     depth: Int,
     under: DrawScope.() -> Unit,
+    opening: Int = 0,
     content: @Composable (String) -> Unit,
 ) {
     val depths = remember { HashMap<String, Int>() }
     depths[key] = depth
     val saved = rememberSaveableStateHolder()
+    // Which opening of each page has state here. The page that shows has its own in use, and starts again by itself.
+    val openings = rememberSaveable { HashMap<String, Int>() }
+    val last = remember { arrayOfNulls<String>(1) }
+    if (last[0] != key && openings.getOrDefault(key, opening) != opening) saved.removeState(key)
+    openings[key] = opening
+    last[0] = key
     // A page still drawn as it goes out keeps its state until it is gone, and doesn't save it then.
     LaunchedEffect(key) {
         depths.forEach { (page, d) -> if (page != key && d >= depth) saved.removeState(page) }

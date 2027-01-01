@@ -37,10 +37,11 @@ import java.util.UUID
  * page first, each with its cards and with nothing under it of its own: a tap with `page = "plugin"`
  * on the last opened this one over them, and Back returns to it ([PluginPageStack]). Empty for a
  * first page. [turn]: how many times previous, next or a view has shown another page in this one's
- * place; any other run changes the page that shows, whatever its args. [opening]: how many times before this the page was opened
- * anew while its window was there already: each starts at its top. [answered]: how many of the
+ * place; any other run changes the page that shows, whatever its args. [opening]: a number of its own for each page that
+ * opens, anew or over another: it starts at its top, and Back to it finds it as it was. [answered]: how many of the
  * runs it waited for have ended, also those that showed nothing. [setup]: the plugin has to be set up first, and the
- * page shows that in place of everything else ([PluginPageSetup]). Null otherwise.
+ * page shows that in place of everything else ([PluginPageSetup]). Null otherwise. [id]: the plugin whose run showed [page],
+ * which a name doesn't say for good: once it is deleted, another plugin may get its name ([WebData]). Null while the page loads.
  */
 data class PluginPageState(
     val script: String,
@@ -55,6 +56,7 @@ data class PluginPageState(
     val opening: Int = 0,
     val answered: Int = 0,
     val setup: SetupShown? = null,
+    val id: Long? = null,
 )
 
 /**
@@ -143,7 +145,10 @@ class PluginPageRuns(
     /** The page [script]'s window shows, or null while it is closed. */
     private fun page(script: String): PluginPageState? = windows.page(script).value
 
-    private fun nextOpening(script: String): Int = page(script)?.let { it.opening + 1 } ?: 0
+    /** The last [PluginPageState.opening] given. */
+    private var openings = 0
+
+    private fun nextOpening(): Int = ++openings
 
     /** [state] takes the place of the page its plugin's window shows. */
     private fun change(state: PluginPageState) {
@@ -171,7 +176,7 @@ class PluginPageRuns(
             show(kept)
             return@onMain
         }
-        show(PluginPageState(script, args, page = null, busy = true, opening = nextOpening(script)))
+        show(PluginPageState(script, args, page = null, busy = true, opening = nextOpening()))
         first(script, args)
     }
 
@@ -188,7 +193,7 @@ class PluginPageRuns(
      */
     fun loading(script: String, args: String, widget: String, id: String) {
         ready -= script
-        show(PluginPageState(script, args, page = null, busy = true, widget = widget, opening = nextOpening(script)))
+        show(PluginPageState(script, args, page = null, busy = true, widget = widget, opening = nextOpening()))
         started(script, id)
         host.io { warm(scripts.byName(script)) }
     }
@@ -208,8 +213,12 @@ class PluginPageRuns(
      */
     fun created(script: String, kept: PluginPageState?) {
         if (page(script) != null) return
-        if (kept != null) return change(kept)
-        change(PluginPageState(script, "", page = null, busy = true))
+        if (kept != null) {
+            // The pages that open from now on have numbers of their own.
+            openings = maxOf(openings, kept.opening, kept.under.maxOfOrNull { it.opening } ?: 0)
+            return change(kept)
+        }
+        change(PluginPageState(script, "", page = null, busy = true, opening = nextOpening()))
         first(script, "")
     }
 
@@ -221,7 +230,13 @@ class PluginPageRuns(
     fun closed(script: String, opening: Int): Boolean {
         if (!windows.closed(script, opening)) return false
         waits.left(script)
+        ready -= script
         return true
+    }
+
+    /** [script]'s window came on screen: a page that waited in it to be shown ([ready]) is seen, and `gui <plugin>` runs the plugin again. */
+    fun seen(script: String) {
+        ready -= script
     }
 
     /**
@@ -251,9 +266,17 @@ class PluginPageRuns(
      * The page shows only while the plugin and its page are on: either may have been switched off
      * while it ran. [said] is what a run that showed no page wrote to the log ([PluginPages.said]):
      * the plugin's page shows it. [id] is the one the run was started with ([newRun]), null for one that
-     * no page waits for.
+     * no page waits for. [plugin] is the id of the plugin that ran ([PluginPageState.id]).
      */
-    fun ended(script: String, args: String, json: String?, widget: String, said: List<String> = emptyList(), id: String? = null) {
+    fun ended(
+        script: String,
+        args: String,
+        json: String?,
+        widget: String,
+        said: List<String> = emptyList(),
+        id: String? = null,
+        plugin: Long? = null,
+    ) {
         val run = waits.ended(script, id)
         val page = PageJson.decode(json)?.takeIf { host.pageOn(script) }
         val now = System.currentTimeMillis()
@@ -273,7 +296,8 @@ class PluginPageRuns(
         // In its place among the plugin's pages: the pages under it stay.
         fun shown(page: PluginPage) = PluginPageState(
             script, args, page, widget = widget, shownAt = now, under = own?.under.orEmpty(),
-            turn = (own?.turn ?: 0) + if (run.turns) 1 else 0, opening = own?.opening ?: 0, answered = own?.answered ?: 0,
+            turn = (own?.turn ?: 0) + if (run.turns) 1 else 0, opening = own?.opening ?: nextOpening(), answered = own?.answered ?: 0,
+            id = plugin,
         )
         when (action) {
             PageEnds.Action.NOTHING -> Unit
@@ -386,7 +410,7 @@ class PluginPageRuns(
         val top = page(script) ?: return false
         waits.left(script)
         ready -= script
-        change(PluginPageStack.push(top, args))
+        change(PluginPageStack.push(top, args, nextOpening()))
         started(script, id)
         return true
     }
@@ -553,12 +577,12 @@ internal object PluginPageStack {
     /**
      * The page that a tap with `page = "plugin"` and [args] on [top] opens over it: loading, for the
      * same plugin and widget. [top] goes under it as it shows, waiting for no run. At [MAX_DEPTH] the
-     * new page takes [top]'s place instead.
+     * new page takes [top]'s place instead. [opening]: the new page's number ([PluginPageState.opening]).
      */
-    fun push(top: PluginPageState, args: String): PluginPageState {
+    fun push(top: PluginPageState, args: String, opening: Int = 0): PluginPageState {
         val kept = top.copy(busy = false, under = emptyList())
         val under = if (top.under.size >= MAX_DEPTH - 1) top.under else top.under + kept
-        return PluginPageState(top.script, args, page = null, busy = true, widget = top.widget, under = under)
+        return PluginPageState(top.script, args, page = null, busy = true, widget = top.widget, under = under, opening = opening)
     }
 
     /** The page under [top], with the pages under it, as Back shows it; null when [top] is the first. */
@@ -584,13 +608,13 @@ internal object PluginPageStack {
 
     /**
      * The page [state] shows as words, for its window to keep: its plugin, its args, its page
-     * ([PageJson]) and its widget ([PluginPageState.widget]), whose options its taps' runs have. Null
-     * while it loads ([kept] gives the page to keep). When it was shown and the pages under it are
-     * kept apart ([saved]).
+     * ([PageJson]), its widget ([PluginPageState.widget]), whose options its taps' runs have, its number
+     * ([PluginPageState.opening]) and its plugin's id. Null while it loads ([kept] gives the page to keep).
+     * When it was shown and the pages under it are kept apart ([saved]).
      */
     fun savedTop(state: PluginPageState): Array<String>? {
         val page = state.page ?: return null
-        return arrayOf(state.script, state.args, PageJson.encode(page), state.widget)
+        return arrayOf(state.script, state.args, PageJson.encode(page), state.widget, state.opening.toString(), state.id?.toString().orEmpty())
     }
 
     /**
@@ -598,14 +622,16 @@ internal object PluginPageStack {
      * ([restored]). Null when the words can't be read.
      */
     fun restoredTop(words: Array<String>?, shownAt: Long): PluginPageState? {
-        if (words == null || words.size != 4) return null
+        if (words == null || words.size != 6) return null
         val page = PageJson.decode(words[2]) ?: return null
-        return PluginPageState(words[0], words[1], page, widget = words[3], shownAt = shownAt)
+        return PluginPageState(
+            words[0], words[1], page, widget = words[3], shownAt = shownAt, opening = words[4].toIntOrNull() ?: 0, id = words[5].toLongOrNull(),
+        )
     }
 
     /**
-     * The pages under [state] as words, for its window to keep: three for each page, its args,
-     * its page ([PageJson]) and when it was shown, the first page first. The pages nearest [state]
+     * The pages under [state] as words, for its window to keep: four for each page, its args,
+     * its page ([PageJson]), when it was shown and its number, the first page first. The pages nearest [state]
      * are kept while they and [state]'s own page take [SAVED_BYTES] at most in the saved state: a
      * page farther down is left out, with those under it, and Back on the last one kept leaves.
      */
@@ -617,7 +643,7 @@ internal object PluginPageStack {
             val json = PageJson.encode(page)
             bytes += savedBytes(json)
             if (bytes > SAVED_BYTES) break
-            pages.add(listOf(under.args, json, under.shownAt.toString()))
+            pages.add(listOf(under.args, json, under.shownAt.toString(), under.opening.toString()))
         }
         return pages.asReversed().flatMapTo(ArrayList()) { it }
     }
@@ -627,10 +653,12 @@ internal object PluginPageStack {
      * can't be read is left out.
      */
     fun restored(top: PluginPageState, saved: List<String>?): PluginPageState {
-        val under = saved.orEmpty().chunked(3).mapNotNull { words ->
-            if (words.size < 3) return@mapNotNull null
+        val under = saved.orEmpty().chunked(4).mapNotNull { words ->
+            if (words.size < 4) return@mapNotNull null
             val page = PageJson.decode(words[1]) ?: return@mapNotNull null
-            PluginPageState(top.script, words[0], page, widget = top.widget, shownAt = words[2].toLongOrNull() ?: 0)
+            PluginPageState(
+                top.script, words[0], page, widget = top.widget, shownAt = words[2].toLongOrNull() ?: 0, opening = words[3].toIntOrNull() ?: 0, id = top.id,
+            )
         }
         return top.copy(under = under.takeLast(MAX_DEPTH - 1))
     }

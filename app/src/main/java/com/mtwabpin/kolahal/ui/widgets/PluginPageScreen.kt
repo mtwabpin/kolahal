@@ -254,7 +254,7 @@ internal fun PluginPageScreen(vm: TerminalViewModel, script: String, onClose: ()
         val surface = MaterialTheme.colorScheme.surface
         val close by rememberUpdatedState(onClose)
         val does = remember(vm) { WindowPageDoes(vm, close = { close() }) }
-        PageStack(key = depth.toString(), depth = depth, under = { drawRect(surface) }) { key ->
+        PageStack(key = depth.toString(), depth = depth, under = { drawRect(surface) }, opening = state?.opening ?: 0) { key ->
             val at = key.toInt()
             val one = if (at == depth) state else drawn[at]
             val scripts by vm.widgetScripts.collectAsStateWithLifecycle()
@@ -578,7 +578,7 @@ private fun PageCards(
             LocalPictureScript provides state.script,
             LocalOnPage provides true,
             LocalPagePictures provides pictures,
-            LocalPageKey provides PageKey(state.turn, state.page?.title),
+            LocalPageKey provides PageKey(state.turn, state.page?.title, state.opening),
         ) {
             // How each list draws its rows, worked out once for all of them.
             val plans = cards.mapIndexed { i, c -> key(i) { (c.spec as? WidgetSpec.Rows)?.let { rememberPageList(it, pageDp) } } }
@@ -618,7 +618,7 @@ private fun PageCards(
                             resizes = shownCard.spec !is WidgetSpec.Web,
                         ) { (plugin, card) ->
                             // One that fades out as another plugin's page comes asks for nothing any more.
-                            val web = (card.spec as? WidgetSpec.Web)?.let { rememberWebArea(it, plugin) { t -> if (plugin == state.script) onWebTap(t) } }
+                            val web = (card.spec as? WidgetSpec.Web)?.let { rememberWebArea(it, plugin, state.id) { t -> if (plugin == state.script) onWebTap(t) } }
                             // A phone that can't show a web card has its words, as a text.
                             val spec = card.spec.let { s ->
                                 if (s is WidgetSpec.Web && web?.state == WebArea.State.ABSENT) WidgetSpec.Text(s.base, s.alt) else s

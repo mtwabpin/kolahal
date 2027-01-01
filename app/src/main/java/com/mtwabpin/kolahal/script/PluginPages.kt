@@ -22,6 +22,9 @@ object PluginPages {
     /** The extra of [ended]'s message: what the page that started the run knows it by ([ScriptWorker.KEY_PAGE_RUN]). None for a run started elsewhere. */
     const val EXTRA_RUN = "run"
 
+    /** The extra of [ended]'s message: the id of the plugin that ran. */
+    const val EXTRA_ID = "id"
+
     /** How [EXTRA_RUN] starts for a run whose page is only pictured (`plugin pictures`): no window shows it. */
     const val FOR_PICTURES = "pictures-"
 
@@ -58,7 +61,7 @@ object PluginPages {
     /**
      * Tells the main process that [script]'s run with [args] ended, with the page it showed ([json])
      * or none, and then with what it wrote to the log ([said]). [widget] is the id of the widget the
-     * run was for: its page's taps are for that widget too. [run]: what its page knows it by. Sent within the app only. It never
+     * run was for: its page's taps are for that widget too. [run]: what its page knows it by. [id]: the script's own. Sent within the app only. It never
      * throws: the run's own end is on its way out.
      */
     fun ended(
@@ -69,6 +72,7 @@ object PluginPages {
         widget: String = "",
         said: List<String> = emptyList(),
         run: String? = null,
+        id: Long? = null,
     ) {
         runCatching {
             context.sendBroadcast(
@@ -77,6 +81,7 @@ object PluginPages {
                     .putExtra(HostApi.EXTRA_ARGS, args.joinToString(" "))
                     .putExtra(EXTRA_INSTANCE, widget)
                     .putExtra(EXTRA_RUN, run)
+                    .apply { if (id != null) putExtra(EXTRA_ID, id) }
                     .apply { if (json != null) putExtra(HostApi.EXTRA_PAGE, json) }
                     .apply { if (json == null && said.isNotEmpty()) putStringArrayListExtra(EXTRA_SAID, ArrayList(said)) }
             )

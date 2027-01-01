@@ -113,6 +113,9 @@ class WebCardTest {
     private var tapped: () -> Unit = {}
     private lateinit var area: WebArea
     private var plugin by mutableStateOf(PLUGIN)
+
+    /** The id of the plugin that showed the page, as a plugin's window knows it. */
+    private var pluginId: Long? = null
     private var spec by mutableStateOf(WidgetSpec.Web(WidgetBase(), "words", html = "<p>Hi</p>"))
 
     @Before
@@ -149,7 +152,7 @@ class WebCardTest {
         compose.setContent {
             KolahalTheme {
                 GuiTheme {
-                    area = rememberWebArea(spec, plugin) { taps += it; tapped() }
+                    area = rememberWebArea(spec, plugin, pluginId) { taps += it; tapped() }
                     CompositionLocalProvider(LocalOnPage provides true, LocalWebArea provides area) {
                         Box(Modifier.width(360.dp)) {
                             WidgetCard(title = "", height = area.heightDp.dp, spec = spec, note = null, description = "words")
@@ -815,6 +818,23 @@ class WebCardTest {
         compose.runOnUiThread { spec = spec.copy(data = "1") }
         waitForHeight(403)
         assertEquals(emptyMap<String, String>(), store(script).all())
+    }
+
+    /** Deleted, and another plugin has its name: a page left from before gets nothing of that one's data, also when it asks for the first time. */
+    @Test
+    fun anotherPluginOfTheSameNameIsNotItsOwn() {
+        val before = plugin()
+        scripts.delete(before.id)
+        val now = plugin()
+        store(now).set("a", "theirs")
+        pluginId = before.id
+        show(
+            "<script>(async()=>{const said=[];for(const f of [()=>kolahal.get('a'),()=>kolahal.set('a','b'),()=>kolahal.query('SELECT 1')])" +
+                    "try{await f()}catch(e){said.push(e.message)}" +
+                    "document.body.style.height=said.filter(s=>s==='This plugin was deleted').length+400+'px'})()</script>",
+        )
+        waitForHeight(403)
+        assertEquals(mapOf("a" to "theirs"), store(now).all())
     }
 
     /** What a page saves as it goes off the screen is saved, and its promise is kept as it comes back. */

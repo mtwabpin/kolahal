@@ -106,6 +106,8 @@ internal class WebArea(
     private val spec: WidgetSpec.Web,
     /** [PluginData.replaced] as the page was made. */
     private val replaced: Int,
+    /** The id of the plugin that showed the page ([com.mtwabpin.kolahal.terminal.PluginPageState.id]). Null when that isn't known. */
+    private val id: Long?,
 ) : WebHold.Card {
     enum class State { LOADING, SHOWN, STOPPED, ABSENT }
 
@@ -438,7 +440,7 @@ internal class WebArea(
             WebProtocol.ASK -> {
                 @Suppress("DEPRECATION")
                 val ask = said.getParcelable<SharedMemory>(WebProtocol.MEMORY) ?: return
-                (asks ?: WebData(context, plugin, replaced, ::answer, ::query).also { asks = it }).ask(said.getInt(WebProtocol.NUMBER), ask)
+                (asks ?: WebData(context, plugin, id, replaced, ::answer, ::query).also { asks = it }).ask(said.getInt(WebProtocol.NUMBER), ask)
             }
 
             WebProtocol.ENDED -> asks?.ended(said.getInt(WebProtocol.NUMBER))
@@ -487,9 +489,12 @@ internal class WebArea(
 /** The page of the web card this is in ([WidgetCard]), on a plugin's page. */
 internal val LocalWebArea = compositionLocalOf<WebArea?> { null }
 
-/** [spec]'s page, kept while its card shows the same one: new data goes to it ([WebArea.give]). It stays while the card is scrolled away. */
+/**
+ * [spec]'s page, kept while its card shows the same one: new data goes to it ([WebArea.give]). It stays while the card is scrolled away.
+ * [id]: of the plugin that showed it.
+ */
 @Composable
-internal fun rememberWebArea(spec: WidgetSpec.Web, plugin: String, onTap: (WidgetTap) -> Unit): WebArea {
+internal fun rememberWebArea(spec: WidgetSpec.Web, plugin: String, id: Long? = null, onTap: (WidgetTap) -> Unit): WebArea {
     val context = LocalContext.current.applicationContext
     // The plugin's files changed (an update, an Undo): a page made of one loads again.
     val packs by PluginPack.versions.collectAsStateWithLifecycle()
@@ -497,7 +502,7 @@ internal fun rememberWebArea(spec: WidgetSpec.Web, plugin: String, onTap: (Widge
     // What the plugin keeps was cleared or put back: a page from before would show the old, and save it again.
     val counts by PluginData.replaced.collectAsStateWithLifecycle()
     val replaced = counts[plugin] ?: 0
-    val area = remember(plugin, spec.file, spec.html, pack, replaced) { WebArea(context, plugin, spec, replaced) }
+    val area = remember(plugin, id, spec.file, spec.html, pack, replaced) { WebArea(context, plugin, spec, replaced, id) }
     SideEffect {
         area.onTap = onTap
         area.give(spec.data)
