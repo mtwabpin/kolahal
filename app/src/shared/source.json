@@ -1,7 +1,7 @@
 {
 	"repo": "mtwabpin/kolahal-scripts",
-	"branch": "1.27.0",
-	"commit": "14b92b9d3c07f03362cc63d27c951de63a48f86f",
+	"branch": "1.28.0",
+	"commit": "12002a13b0802ef0a5c298ee565750141540544f",
 	"files": {
 		"scripts/2048.lua": "374a76c1bcabd63f96a02b95119b68d26509905c2e57499e842c76cfa3dd42f1",
 		"scripts/app-time.lua": "da29984a62eb8338a9ab2d9d6a8d764b754f8df73137f5fdc2911bbaf198dc58",
@@ -51,7 +51,7 @@
 		"scripts/lobsters.lua": "e9f8cba8653245b4581e633cf95194b5ed6376718efa99a48bdac37381609642",
 		"scripts/math.lua": "066775b99a06c1e44363e1bf34540646fff47afcbbd3cdbf823276ec8076932a",
 		"scripts/mines.lua": "1eb900432a8885dec307532bb066dcf40aab7ea12761652c7dfd9a6338a2af4b",
-		"scripts/molecules.lua": "c5fc072d839462398affff209f966d28d8c7d78227cc1e60cc112e9fcfaf7f3b",
+		"scripts/molecules.lua": "749ab9d89cc3210bfca72cd22765dbd40186c7f391678c05ec11c4e13395151e",
 		"scripts/mood.lua": "d149332ce69b2144496aa71fbc0cc0306fac54cead0305b8c394da5321c50680",
 		"scripts/moon.lua": "56ee4029bd9fe1a48ec872fc3adce97f9cf0a477535cdea9950330dadbd2b0f6",
 		"scripts/morse.js": "74e5e54bfa1770316e55cb7de490d0030888a172eda0da5028fc8b76c501b70d",

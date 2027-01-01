@@ -1,11 +1,11 @@
 -- molecules.lua: well-known molecules as models to turn with a finger. No network, no permissions.
 -- @command
--- @desc Twelve well-known molecules, from water to DNA, each a 3D model you turn with a finger, with its formula and a fact
+-- @desc Twelve well-known molecules, from water to DNA, each a 3D model you turn and zoom, with its formula and a fact
 -- @usage [water|carbon dioxide|methane|ammonia|ethanol|benzene|caffeine|aspirin|glucose|vitamin c|buckminsterfullerene|dna]
 -- @title Molecules
 -- @icon hub
 -- @author Kolahal
--- @version 1.0
+-- @version 1.1
 -- @page
 -- @web molecules.html, shapes.js, dna.js, draw.js
 -- @tags molecule, chemistry, science, learning, 3d, atom, formula, school, dna, caffeine
@@ -20,8 +20,10 @@
 -- A molecule can be named by its formula or a short name too: h2o, co2, c60, alcohol.
 --
 -- The model is a web card, which needs Android 11: web/molecules.html, with the shapes in web/shapes.js and web/dna.js and
--- the drawing in web/draw.js. A drag turns it, and a tap on an atom names it. It turns by itself for the first ten
--- seconds, and draws nothing while it stands still. README.md says where the shapes come from.
+-- the drawing in web/draw.js. A drag turns it, a tap on an atom names it, and a double tap shows that atom from
+-- closer, or the whole molecule again. From Kolahal 1.28.0 two fingers zoom and move it: before that, a web card got one
+-- finger only. It turns by itself for the first ten seconds, and draws nothing while it stands still. README.md says
+-- where the shapes come from.
 --
 -- To add one, put its shape in web/shapes.js and an entry with the same id here.
 
