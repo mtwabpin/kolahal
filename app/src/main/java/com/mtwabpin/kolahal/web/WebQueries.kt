@@ -23,7 +23,7 @@ import kotlin.concurrent.thread
  * [done] gets the answer to a query, and [ended] hears that nothing of it goes on any more. That can be later: a statement
  * that doesn't stop goes on after its answer. Both come on the main thread, also after [close].
  */
-internal class WebQueries(context: Context, id: Long, private val done: (Int, WebAnswer) -> Unit, private val ended: (Int) -> Unit) {
+internal class WebQueries(private val context: Context, private val id: Long, private val done: (Int, WebAnswer) -> Unit, private val ended: (Int) -> Unit) {
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor { work -> Thread(work, "web-query").apply { isDaemon = true } }
 
@@ -31,10 +31,21 @@ internal class WebQueries(context: Context, id: Long, private val done: (Int, We
     @Volatile
     private var until = 0L
 
-    /** With what the plugin's setup made, if it has one: `data` is there before its page is. */
-    private val db by lazy {
-        val data = PluginDataFiles.database(context, id).takeIf { it.exists() }?.let { RunData(it, writes = false) }
-        RunDb(context, id, exists = { true }, remaining = ::remaining, data = data, readOnly = true)
+    /** What the plugin's setup makes, if it has one: `data` is there before its page is. */
+    private val made = PluginDataFiles.database(context, id)
+    private var opened: RunDb? = null
+    private var withData = false
+    private var closed = false
+
+    /** The connection. It is made anew once there is `data`: an update can bring a plugin its first setup while its page shows. */
+    @Synchronized
+    private fun db(): RunDb {
+        check(!closed) { "The page is gone" }
+        val data = made.exists()
+        opened?.let { if (withData || !data) return it else it.close() }
+        withData = data
+        return RunDb(context, id, exists = { true }, remaining = ::remaining, data = if (data) RunData(made, writes = false) else null, readOnly = true)
+            .also { opened = it }
     }
 
     private fun remaining(): Long =
@@ -43,7 +54,9 @@ internal class WebQueries(context: Context, id: Long, private val done: (Int, We
     /** Runs [query], which home knows by [number], [until] that time at the latest. */
     fun run(number: Int, query: WebAsk.Query, until: Long) = worker.execute {
         this.until = until
+        var db: RunDb? = null
         val answer = try {
+            db = db()
             WebAnswer.rows(db.query(query.sql, query.values, pad = false))
         } catch (e: Exception) {
             WebAnswer.refused(e.message ?: "The call failed")
@@ -51,7 +64,7 @@ internal class WebQueries(context: Context, id: Long, private val done: (Int, We
             WebAnswer.refused("There isn't enough memory for this call")
         }
         main.post { done(number, answer) }
-        while (db.busy) Thread.sleep(STEP_MS)
+        while (db?.busy == true) Thread.sleep(STEP_MS)
         main.post { ended(number) }
     }
 
@@ -59,7 +72,7 @@ internal class WebQueries(context: Context, id: Long, private val done: (Int, We
     fun close() {
         worker.shutdown()
         // It waits for a statement to stop, which the main thread mustn't.
-        thread(name = "web-query-end") { db.close() }
+        thread(name = "web-query-end") { synchronized(this) { opened.also { closed = true } }?.close() }
     }
 
     private companion object {

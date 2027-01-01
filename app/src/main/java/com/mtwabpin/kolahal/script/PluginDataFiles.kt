@@ -242,7 +242,7 @@ internal object PluginDataFiles {
             val folder = folder(context, id)
             if (!goesOn(folder, setup)) throw IOException("Its data was cleared meanwhile")
             val now = state(context, id)
-            // A phone that is almost full keeps nothing: Undo sets the plugin up again then.
+            // A phone that is almost full keeps nothing: Undo sets the plugin up again then, if the list still has its files.
             val old = old(context, id)?.takeIf { it.state.done == now.done && !it.db.exists() && folder.usableSpace >= ROOM }
             val kept = old != null && db.exists() && db.renameTo(old.db)
             if (built.exists()) {
