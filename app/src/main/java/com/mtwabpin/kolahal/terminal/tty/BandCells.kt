@@ -32,14 +32,16 @@ object BandCells {
         return w.build()
     }
 
-    /** "Downloading update   4 MB / 10 MB  40%", and the download's progress line under it. */
-    fun download(downloaded: Long, total: Long, percent: Int, cols: Int): HomeCells {
+    /** "4 MB / 10 MB  40%". */
+    fun megabytes(downloaded: Long, total: Long, percent: Int): String = "${downloaded / MB} MB / ${total / MB} MB  $percent%"
+
+    /** [what] is downloaded and how much is here ([amount]), as "Downloading update   4 MB / 10 MB  40%", and the progress line of it under that. */
+    fun download(what: String, amount: String, share: Float, cols: Int): HomeCells {
         val w = HomeWriter(cols, 2)
-        val amount = "${downloaded / MB} MB / ${total / MB} MB  $percent%"
         val amountWidth = CellWidth.total(amount)
-        w.line("Downloading update", CellStyle.of(Ink.DIM), 0, 0, (cols - amountWidth - 1).coerceAtLeast(1))
+        w.line(what, CellStyle.of(Ink.DIM), 0, 0, (cols - amountWidth - 1).coerceAtLeast(1))
         w.put((cols - amountWidth).coerceAtLeast(0), 0, amount, CellStyle.of(Ink.DIM))
-        w.lineBar(0, 1, cols, percent / 100f, CellStyle.of(Ink.PROMPT, flags = CellStyle.BOLD))
+        w.lineBar(0, 1, cols, share, CellStyle.of(Ink.PROMPT, flags = CellStyle.BOLD))
         return w.build()
     }
 

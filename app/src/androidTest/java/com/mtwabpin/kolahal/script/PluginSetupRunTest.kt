@@ -3,6 +3,11 @@ package com.mtwabpin.kolahal.script
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.work.Constraints
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
 import androidx.work.workDataOf
 import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.Script
@@ -210,7 +215,7 @@ class PluginSetupRunTest {
         publish(s, words, hash = "a".repeat(64))
         assertFalse(setUp(s))
         assertEquals("words.json doesn't match the plugin list\nUpdate the plugin, or check your internet connection", state(s).failed?.text)
-        assertEquals("nothing of it stays", 0L, PluginDataFiles.bytes(app, s.id))
+        assertEquals("nothing of it stays", 0L, PluginDataFiles.bytes(app, s.id).all)
         assertTrue(scripts.notSetUp(s))
     }
 
@@ -254,7 +259,58 @@ class PluginSetupRunTest {
         assertFalse(scripts.notSetUp(s))
         assertGives("2", run(s, count))
         scripts.delete(s.id)
-        assertEquals(0L, PluginDataFiles.bytes(app, s.id))
+        assertEquals(0L, PluginDataFiles.bytes(app, s.id).all)
+    }
+
+    /** Download again: each file comes once more and the data is made anew, while what the plugin saved itself stays. */
+    @Test
+    fun downloadAgainGetsEveryFileAnewAndKeepsWhatItSaved() {
+        val s = plugin()
+        publish(s, words)
+        assertTrue(setUp(s))
+        run(s, """db.exec("CREATE TABLE mine (a)") db.exec("INSERT INTO mine VALUES (5)")""").getOrThrow()
+        val file = PluginDataFiles.file(app, s.id, state(s).current.single())
+        file.setLastModified(1_000_000)
+        var asked = 0
+        PluginDataFiles.reader.let { web -> PluginDataFiles.reader = { from, at -> asked++; web!!(from, at) } }
+        assertTrue("nothing is due", setUp(s))
+        assertEquals(0, asked)
+        PluginDataFiles.again(app, s.id, on = true)
+        assertFalse("its runs go on", scripts.notSetUp(s))
+        assertGives("2", run(s, count))
+        assertTrue("${state(s).failed}", setUp(s))
+        assertEquals(1, asked)
+        assertTrue(file.lastModified() > 1_000_000)
+        assertNull("that was it", state(s).again)
+        assertFalse(PluginSetup.due(s.parsed, state(s)))
+        assertGives("2", run(s, count))
+        assertGives("5", run(s, """return tostring(db.query("SELECT a FROM mine")[1].a)"""))
+    }
+
+    /**
+     * In 1.28.0 and 1.29.0 the data of an update waited for a network that isn't metered, and that wait outlives an update of Kolahal.
+     * The next start of Kolahal starts it on any network. Nobody answers at its address.
+     */
+    @Test
+    fun oneThatWaitsForAFreeNetworkIsStartedAnew() {
+        val s = plugin()
+        publish(s, words)
+        assertTrue(setUp(s))
+        PluginDataFiles.want(app, s.id, listOf(DataFile("words.json", 12_000_000, "a".repeat(64), "https://127.0.0.1:1/words.json")))
+        val wm = WorkManager.getInstance(app)
+        val queue = "script-${s.id}-setup"
+        fun networks() = wm.getWorkInfosForUniqueWork(queue).get().map { it.constraints.requiredNetworkType }
+        val free = Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED).build()
+        val old = OneTimeWorkRequestBuilder<ScriptWorker>().setConstraints(free).setInitialDelay(1, TimeUnit.DAYS).build()
+        wm.enqueueUniqueWork(queue, ExistingWorkPolicy.REPLACE, old).result.get()
+        assertEquals(listOf(NetworkType.UNMETERED), networks())
+        try {
+            ScriptScheduler.sync(app, s)
+            waitUntil("it waits on", 20_000) { NetworkType.UNMETERED !in networks() }
+            assertTrue("${networks()}", NetworkType.CONNECTED in networks())
+        } finally {
+            PluginSetups.cancel(app, s.id).result.get()
+        }
     }
 
     /** A setup that an earlier version of the plugin was cleared under counts for nothing. */
@@ -468,7 +524,7 @@ class PluginSetupRunTest {
         assertTrue(setUp(s))
         assertGives("1", run(s, count))
         val database = PluginDataFiles.database(app, s.id)
-        assertEquals("the phone counts only what is in use", database.length() + 10, PluginDataFiles.bytes(app, s.id))
+        assertEquals("the phone counts only what is in use", database.length() + 10, PluginDataFiles.bytes(app, s.id).all)
 
         assertTrue(PluginDataFiles.putOld(app, s.id, old))
         assertEquals(was, state(s))

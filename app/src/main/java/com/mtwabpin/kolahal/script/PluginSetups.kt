@@ -93,10 +93,11 @@ internal object PluginSetups {
     }
 
     /**
-     * Starts the setup of [script]. [asked]: you did, on its page, so it starts anew at once. Otherwise one that is on goes
-     * on, and a large download waits for a network that costs nothing.
+     * Starts the setup of [script], on any network. [asked]: you did, on its page, so it starts anew at once. Otherwise one that is
+     * on goes on, but not one that waits for a network that isn't metered ([held]). [anyway]: also when Android sees no network, so
+     * that it fails at once instead of waiting for one.
      */
-    fun start(context: Context, script: Script, asked: Boolean): Operation {
+    fun start(context: Context, script: Script, asked: Boolean, anyway: Boolean = false): Operation {
         val state = PluginDataFiles.state(context, script.id)
         val bytes = PluginDataFiles.missing(context, script.id, state.wanted.filter { it.name in script.parsed.data }).sumOf { it.size }
         val code = work(context, script, SetupRun.CODE, asked).build()
@@ -104,14 +105,18 @@ internal object PluginSetups {
         val stamp = PluginSetup.stamp(script.parsed, state)
         // One of the version before is of no use any more.
         val other = started.put(script.id, stamp).let { it != null && it != stamp }
-        val policy = if (asked || other) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP
+        val policy = if (asked || other || held(wm, script.id)) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP
         if (bytes == 0L) return wm.enqueueUniqueWork(queue(script.id), policy, code)
-        val network = if (!asked && bytes >= PluginSetup.ASKS_FROM) NetworkType.UNMETERED else NetworkType.CONNECTED
         val files = work(context, script, SetupRun.FILES, asked)
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(network).build())
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(if (anyway) NetworkType.NOT_REQUIRED else NetworkType.CONNECTED).build())
             .build()
         return wm.beginUniqueWork(queue(script.id), policy, files).then(code).enqueue()
     }
+
+    /** Whether the setup of the plugin [id] waits for a network that isn't metered. 1.28.0 and 1.29.0 started such ones, and they would go on waiting. */
+    private fun held(wm: WorkManager, id: Long): Boolean = runCatching {
+        wm.getWorkInfosForUniqueWork(queue(id)).get().any { !it.state.isFinished && it.constraints.requiredNetworkType == NetworkType.UNMETERED }
+    }.getOrDefault(false)
 
     private fun work(context: Context, script: Script, part: String, asked: Boolean): OneTimeWorkRequest.Builder =
         OneTimeWorkRequestBuilder<ScriptWorker>()
@@ -121,6 +126,17 @@ internal object PluginSetups {
                 putBoolean(ScriptWorker.KEY_INTERACTIVE, asked)
             })
             .addTag("script")
+
+    /**
+     * Starts the next data of [script] at once, as its page's and its Stored data page's buttons do: also after it failed, or while it
+     * waits for a network. Returns why it can't be, or null. It may go online: off the main thread.
+     */
+    suspend fun startNow(context: Context, script: Script): String? {
+        plan(context, script).why?.let { return it }
+        val waits = now(now(context, script.id).first()) == Now.WAITING
+        start(context, script, asked = true, anyway = waits).result.get()
+        return null
+    }
 
     /** Stops the setup of the plugin [id]. What was downloaded whole stays. */
     fun cancel(context: Context, id: Long): Operation = WorkManager.getInstance(context).cancelUniqueWork(queue(id))
@@ -138,10 +154,8 @@ internal object PluginSetups {
         else -> Now.WORKING
     }
 
-    /** Whether a setup of the plugin [id] is on or waits. One that waits for a network that costs nothing doesn't count: you may start it now. */
-    suspend fun goesOn(context: Context, id: Long): Boolean = now(context, id).first().let { works ->
-        now(works) == Now.WORKING || now(works) == Now.WAITING && works.none { !it.state.isFinished && it.constraints.requiredNetworkType == NetworkType.UNMETERED }
-    }
+    /** Whether a setup of the plugin [id] is on or waits. */
+    suspend fun goesOn(context: Context, id: Long): Boolean = now(now(context, id).first()) != Now.NONE
 
     /**
      * Starts the setup of [script] when it is due and starts by itself ([PluginSetup.byItself]): after an update.
@@ -215,6 +229,9 @@ internal object PluginSetups {
         }
     }
 
+    /** The log says that a plugin waits for its data from so many bytes on ([waits]). */
+    private const val SAYS_FROM = 5L * 1000 * 1000
+
     /** Longer than it takes to store a plugin and what files it has. */
     private const val INSTALL_MS = 5_000L
 
@@ -226,9 +243,9 @@ internal object PluginSetups {
         val state = PluginDataFiles.state(context, script.id)
         if (!script.enabled || !state.auto || !PluginSetup.blocked(script.parsed, state)) return null
         val bytes = PluginDataFiles.missing(context, script.id, state.wanted.filter { it.name in script.parsed.data }).sumOf { it.size }
-        if (bytes < PluginSetup.ASKS_FROM) return null
+        if (bytes < SAYS_FROM) return null
         val command = "gui ${script.name}"
-        return "${script.parsed.title ?: script.name} needs ${PluginData.bytes(bytes)} of data\nIt runs again once that is downloaded, on a network that isn't metered\n'$command' sets it up now" to
+        return "${script.parsed.title ?: script.name} needs ${PluginData.bytes(bytes)} of data\nIt runs again once that is downloaded\n'$command' shows how far it is" to
             LogContext.of(LogContext.COMMAND to command, LogContext.COPY to command)
     }
 }

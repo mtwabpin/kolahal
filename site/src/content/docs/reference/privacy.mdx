@@ -103,8 +103,8 @@ Kolahal itself makes network requests in exactly seven cases:
      copy with a newer version.
    - When you open a plugin there, it also downloads the plugin's pictures, from the same place as the plugin.
    - Some plugins have [data files](/scripting/api/#data-files-and-setup), such as the texts of lessons. Kolahal downloads them from
-     the same place as the plugin: when you first open the plugin's page, and again after an update that changes them.
-     From 5 MB on, it waits for a tap on the page, or for a network without a data limit.
+     the same place as the plugin: together with the plugin when you install or update it, after an automatic update that changes them,
+     and when you tap **Download** on the plugin's page or **Download again** on its Stored data page.
    - These requests, and those of the updates below, send the `User-Agent` `Kolahal/` with the version of Kolahal. So GitHub Pages,
      or the site of a source you added, gets that version and the name of the file it is asked for, and it sees your IP address, as
      every site does. Kolahal sends nothing else about you or your phone with them.

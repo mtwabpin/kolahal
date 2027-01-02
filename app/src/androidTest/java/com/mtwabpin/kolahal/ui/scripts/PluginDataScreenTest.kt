@@ -24,6 +24,9 @@ import com.mtwabpin.kolahal.data.LogRepository
 import com.mtwabpin.kolahal.data.Script
 import com.mtwabpin.kolahal.data.ScriptLang
 import com.mtwabpin.kolahal.data.ScriptRepository
+import com.mtwabpin.kolahal.script.PluginDataFiles
+import com.mtwabpin.kolahal.script.PluginSetup
+import com.mtwabpin.kolahal.script.PluginSetups
 import com.mtwabpin.kolahal.script.ScriptScheduler
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.stays
@@ -72,7 +75,7 @@ class PluginDataScreenTest {
     }
 
     private fun deleteMine() {
-        scripts.byName(NAME)?.let { ScriptScheduler.cancel(app, it.id); scripts.delete(it.id) }
+        scripts.byName(NAME)?.let { PluginSetups.cancel(app, it.id).result.get(); ScriptScheduler.cancel(app, it.id); scripts.delete(it.id) }
     }
 
     private fun create(code: String = "-- @title Night Quiet\nreturn 1"): Script =
@@ -107,7 +110,7 @@ class PluginDataScreenTest {
         store(s).set("mode", "on")
         openSheet()
         // 2 keys of 5 and 4 bytes, and their values of 1 and 2.
-        compose.waitForText("2 keys · 12 B")
+        compose.waitForText("12 B")
         compose.onNodeWithText(STORED_DATA).performScrollTo().performClick()
         compose.waitFor("Stored data didn't open") { vm.screen.value == Screen.PLUGIN_DATA }
         assertEquals(s.id, vm.pluginData.value)
@@ -136,7 +139,8 @@ class PluginDataScreenTest {
         compose.onNodeWithTag("$DATA_ROW_TAG zeta").assertExists()
         val top = { key: String -> compose.onNodeWithTag("$DATA_ROW_TAG $key").fetchSemanticsNode().boundsInRoot.top }
         assertTrue("alpha comes before zeta", top("alpha") < top("zeta"))
-        compose.waitForText("$NAME.lua · 2 keys", substring = true)
+        // 4 and 5 bytes, and their values of 4 and 5.
+        compose.waitForText("Night Quiet · 18 B")
     }
 
     /** A plugin may store any key, also one the page uses for a row of its own. */
@@ -147,7 +151,7 @@ class PluginDataScreenTest {
         showPage(s)
         compose.waitForText("the about value")
         compose.onNodeWithTag("$DATA_ROW_TAG about").assertExists()
-        compose.waitForText("What the plugin keeps between runs", substring = true)
+        compose.waitForText("Clear data deletes all of this", substring = true)
     }
 
     @Test
@@ -190,6 +194,46 @@ class PluginDataScreenTest {
         showPage(s)
         compose.waitForText("No stored data")
         compose.onNodeWithText("Clear data").assertDoesNotExist()
+    }
+
+    /** Each kind of what it keeps is a row with its size, and the values are under them. Without an address to download from there is no Download again. */
+    @Test
+    fun whatItDownloadedAndMadeAreRowsOfTheirOwn() {
+        val s = create("-- @title Night Quiet\n-- @data words.json\n-- @setup\nreturn 1")
+        setUpWith(s, url = null)
+        store(s).set("count", "3")
+        showPage(s)
+        compose.waitForNode(hasTestTag("$DATA_SIZE_TAG Downloaded files") and hasText("1 kB"))
+        compose.onNodeWithTag("$DATA_SIZE_TAG Database made from them").assert(hasText("2 kB")).assert(hasText("Not in your backup", substring = true))
+        compose.onNodeWithTag("$DATA_SIZE_TAG Saved by the plugin").assertDoesNotExist()
+        compose.onNodeWithText("Saved values").assertExists()
+        compose.waitForText("Night Quiet · 3 kB")
+        compose.onNodeWithTag("$DATA_ROW_TAG count").assertExists()
+        stays("a Download again that can't be") { compose.onAllNodesWithText("Download again").fetchSemanticsNodes().isEmpty() }
+    }
+
+    /** Download again marks the files as wanted anew. Nobody answers at their address: the row says why, and the data it has stays. */
+    @Test
+    fun downloadAgainKeepsWhatItHasUntilTheNewFilesAreHere() {
+        val s = create("-- @title Night Quiet\n-- @data words.json\n-- @setup\nreturn 1")
+        setUpWith(s, url = "https://127.0.0.1:1/words.json")
+        showPage(s)
+        compose.waitForText("Download again")
+        assertEquals(0, PluginDataFiles.missing(app, s.id, PluginDataFiles.state(app, s.id).wanted).size)
+        compose.onNodeWithText("Download again").performClick()
+        compose.waitForText("Try again", ms = 60_000)
+        compose.onNodeWithTag("$DATA_SIZE_TAG Downloaded files").assert(hasText("1 kB"))
+        assertFalse("it goes on with the data it has", scripts.notSetUp(s))
+        assertEquals("it is still wanted", 1, PluginDataFiles.missing(app, s.id, PluginDataFiles.state(app, s.id).wanted).size)
+    }
+
+    /** [s] is set up with a file of 1 kB from [url], and a database of 2 kB. */
+    private fun setUpWith(s: Script, url: String?) {
+        val file = PluginDataFiles.take(app, s.id, "words.json", ByteArray(1_000) { 32 }.inputStream()).copy(url = url)
+        PluginDataFiles.want(app, s.id, listOf(file))
+        val setup = PluginDataFiles.begin(app, s.id)
+        PluginDataFiles.building(app, s.id).writeBytes(ByteArray(2_000))
+        PluginDataFiles.finish(app, s.id, setup, PluginSetup.stamp(s.parsed, PluginDataFiles.state(app, s.id)), listOf(file))
     }
 
     /** Long-presses [key]'s row, and waits for its menu to show the item tagged [item]. */

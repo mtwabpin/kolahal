@@ -328,6 +328,8 @@ fun ScriptsScreen(vm: TerminalViewModel) {
         }
     }
 
+    val getting by vm.scriptActions.getting.collectAsStateWithLifecycle()
+
     // Update or Reset. An edited copy loses its edits, so it asks first. An unedited one has nothing to lose: Undo is enough.
     fun restore(s: Script, copy: ScriptCopy) =
         restoreCopy(vm, s, copy) { copyDialog = s.id to CopyDialog.CONFIRM }
@@ -478,7 +480,7 @@ fun ScriptsScreen(vm: TerminalViewModel) {
                     CopiesBanner(
                         newer = differing.count { it.second.state == CopyState.NEW_VERSION },
                         edited = differing.count { it.second.state == CopyState.EDITED },
-                        canUpdate = differing.any { it.second.canRestore },
+                        canUpdate = differing.any { it.second.canRestore && it.second.shared?.key !in getting },
                         onReview = { filters = ScriptFilters.review(filters.toSet()).toList() },
                         onUpdateAll = { updatingAll = true },
                         onHide = { vm.scriptActions.hideBanner(ScriptPage.hiddenText(signature)) },
@@ -514,6 +516,7 @@ fun ScriptsScreen(vm: TerminalViewModel) {
                         folders = folders,
                         expanded = expandAll != (s.id in flipped),
                         copy = copy,
+                        updating = copy?.shared?.key in getting,
                         ttyOnly = info.isScreen && !HomeStyles.ttyNow(vm.config),
                         onExpand = {
                             flipped = if (s.id in flipped) flipped - s.id else flipped + s.id

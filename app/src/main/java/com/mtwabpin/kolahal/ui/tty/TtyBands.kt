@@ -37,6 +37,8 @@ import com.mtwabpin.kolahal.terminal.TerminalViewModel
 import com.mtwabpin.kolahal.terminal.commands.UpdateCommands
 import com.mtwabpin.kolahal.terminal.tty.BandCells
 import com.mtwabpin.kolahal.ui.home.LocalScramble
+import com.mtwabpin.kolahal.ui.home.PLUGIN_PROGRESS_TAG
+import com.mtwabpin.kolahal.ui.home.rememberFirstDownload
 import com.mtwabpin.kolahal.ui.home.rememberToday
 import com.mtwabpin.kolahal.ui.home.scrambledFilter
 import com.mtwabpin.kolahal.ui.home.searchSummary
@@ -72,14 +74,26 @@ internal fun TtyNotice(text: String, undo: Boolean, onUndo: () -> Unit) {
 internal fun TtyUpdateProgress() {
     val progress by UpdateCommands.progress.collectAsStateWithLifecycle()
     val p = progress ?: return
+    TtyProgress("Downloading update", BandCells.megabytes(p.downloaded, p.total, p.percent), p.percent / 100f, "update-progress")
+}
+
+/** The plugin or shader that you install or update now, as [TtyUpdateProgress] shows an update. */
+@Composable
+internal fun TtyPluginProgress() {
+    val p = rememberFirstDownload() ?: return
+    TtyProgress("${p.verb} ${p.title}", p.figures, p.filled ?: 0f, PLUGIN_PROGRESS_TAG)
+}
+
+@Composable
+private fun TtyProgress(what: String, figures: String, share: Float, tag: String) {
     val frame = LocalTtyFrame.current ?: return
-    val cells = remember(p, frame) { BandCells.download(p.downloaded, p.total, p.percent, frame.cols) }
+    val cells = remember(what, figures, share, frame) { BandCells.download(what, figures, share, frame.cols) }
     TtyBand(
         cells,
         cells.rows * frame.cellH + with(LocalDensity.current) { 8.dp.roundToPx() },
         Modifier
-            .testTag("update-progress")
-            .semantics { text = AnnotatedString("Downloading update ${p.percent}%") },
+            .testTag(tag)
+            .semantics { text = AnnotatedString("$what ${(share * 100).toInt()}%") },
     )
 }
 

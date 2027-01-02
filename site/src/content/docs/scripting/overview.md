@@ -1344,9 +1344,10 @@ a count, the last value it saw, whether a switch is on. Kolahal also keeps there
 already seen and the responses `http.cached` saved. For many rows, a plugin can have a
 [database](/scripting/api/#database) with `db.exec`. Each plugin sees only its own.
 
-To see it, open the plugin's sheet (Plugins → tap the plugin). **Stored data** says how much it keeps,
-such as "12 keys · 3 kB" or "12 keys · 3 kB · database 1.2 MB"; a plugin that keeps nothing has no such row. Tap it for a page with each key
-and its value, sorted by key. A long value shows its first lines: tap it to see all of it, up to 20,000 characters or 1,000
+To see it, open the plugin's sheet (Plugins → tap the plugin). **Stored data** says how much room it takes, such as "33 MB";
+a plugin that keeps nothing has no such row. Tap it for a page with a row for each kind: what the plugin saved in its
+own database, the files it downloaded and the database made from them. Each says how large it is and whether it goes into your backup.
+Under them is each key the plugin stored and its value, sorted by key. A long value shows its first lines: tap it to see all of it, up to 20,000 characters or 1,000
 lines. Long-press
 a value for **Copy**; a value that is stringified JSON also offers **Beautify as JSON**, or **Parse and
 beautify as JSON** for JSON stored inside a JSON string, to show it indented.
@@ -1360,7 +1361,8 @@ clears them, with **Undo** under the log for a few seconds.
 
 Stored data goes into the [backup file](/guides/backup/) and is deleted with the plugin. The data a plugin
 [was set up with](/scripting/api/#data-files-and-setup) isn't in the backup. **Stored data** counts it, and **Clear data** takes it away too: the plugin
-has to be set up again.
+has to be set up again. **Download again**, beside it, gets only the downloaded files anew and keeps what the plugin saved, such as
+your progress. The plugin goes on with the files it has until the new ones are here.
 
 <span id="getting-scripts-from-others"></span>
 
@@ -1376,6 +1378,9 @@ version first, and for the general list when there is none.
 At the end of each row is its button: **Install**, **Update** when a newer version is shared, or **Uninstall**
 for one that is installed and up to date. A row without a button says why: **Edited** for a copy you changed,
 **Name taken**, or **Needs** and the Kolahal version it needs.
+
+A row also says how much installing the plugin downloads, from 1 MB on. While it is installed or updated, a bar on the row, and on the
+plugin's card and sheet in the Plugins tab, shows how far that is, and the button is off until it is done. `plugin get` shows the same bar above the prompt.
 
 The chips under the search field are filters, each with how many it leaves:
 

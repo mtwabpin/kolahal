@@ -41,4 +41,13 @@ class PluginDataPreviewTest {
         assertTrue(shortened)
         assertEquals("a".repeat(PREVIEW_CHARS - 1) + "…", drawn)
     }
+
+    /** A row for each kind of data that there is, and it says whether that is in a backup. */
+    @Test
+    fun eachKindOfDataHasARow() {
+        val rows = sizeRows(com.mtwabpin.kolahal.script.PluginData.Size(3, 40, database = 37_000, files = 15_000_000, made = 18_000_000))
+        assertEquals(listOf("Saved by the plugin" to 37_000L, "Downloaded files" to 15_000_000L, "Database made from them" to 18_000_000L), rows.map { it.title to it.bytes })
+        assertEquals(listOf(false, true, true), rows.map { "Not in your backup" in it.about })
+        assertEquals("only its values, which have rows of their own", emptyList<DataSize>(), sizeRows(com.mtwabpin.kolahal.script.PluginData.Size(3, 40)))
+    }
 }

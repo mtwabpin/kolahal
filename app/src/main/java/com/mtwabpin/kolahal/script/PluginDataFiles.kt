@@ -105,14 +105,26 @@ internal object PluginDataFiles {
     /** Where the data file [f] is, there or not. */
     fun file(context: Context, id: Long, f: DataFile): File = File(File(folder(context, id), FILES), f.sha256)
 
-    /** Those of [files] that aren't on the phone yet. */
-    fun missing(context: Context, id: Long, files: List<DataFile>): List<DataFile> =
-        files.filter { file(context, id, it).length() != it.size }.distinctBy { it.sha256 }
-
-    /** What a plugin's data takes on the phone, in bytes: its database and its files. */
-    fun bytes(context: Context, id: Long): Long = folder(context, id).let { folder ->
-        (listOf(File(folder, DB)) + File(folder, FILES).listFiles().orEmpty()).sumOf { it.length() }
+    /** Those of [files] that aren't on the phone yet, or that you asked for anew ([SetupState.again]). */
+    fun missing(context: Context, id: Long, files: List<DataFile>): List<DataFile> {
+        val since = state(context, id).again
+        return files.filter { f -> file(context, id, f).let { it.length() != f.size || since != null && it.lastModified() < since } }.distinctBy { it.sha256 }
     }
+
+    /** What a plugin's data takes on the phone, in bytes: its files, and the database that its setup made of them. */
+    data class Bytes(val files: Long, val made: Long) {
+        val all: Long get() = files + made
+    }
+
+    fun bytes(context: Context, id: Long): Bytes = folder(context, id).let { folder ->
+        Bytes(File(folder, FILES).listFiles().orEmpty().sumOf { it.length() }, File(folder, DB).length())
+    }
+
+    /**
+     * Download again on the Stored data page of the plugin [id]: its setup is due, and downloads every file anew. The data in use
+     * stays until that has ended, and so does what the plugin saved itself. With [on] false, that isn't wanted any more.
+     */
+    fun again(context: Context, id: Long, on: Boolean) = change(context, id) { it.copy(again = if (on) System.currentTimeMillis() else null) }
 
     // ---- the state -------------------------------------------------------------------------
 
@@ -251,7 +263,7 @@ internal object PluginDataFiles {
                     throw IOException("The data can't be put in place")
                 }
             } else db.delete()
-            val next = now.copy(current = files, done = stamp, failed = null, auto = false)
+            val next = now.copy(current = files, done = stamp, failed = null, auto = false, again = null)
             Saving.file(File(folder, STATE), next.encode())
             File(folder, RUNNING).delete()
             val used = names(next)
@@ -321,6 +333,8 @@ internal object PluginDataFiles {
         val had = part.exists()
         if (!fetch(url, f, part, going) && !(had && fetch(url, f, part, going))) throw IOException("${f.name} ${PluginSetup.MISMATCH}\n${PluginSetup.MISMATCH_HINT}")
         if (!part.renameTo(to)) throw IOException("${f.name} can't be saved")
+        // It is of now, whenever its first part came ([again]).
+        to.setLastModified(System.currentTimeMillis())
     }
 
     /** Fills [part] up to the whole file [f] from [url]. Returns whether it is that file; if it isn't, [part] is gone. */
@@ -517,7 +531,7 @@ internal object PluginDataFiles {
         val folder = folder(context, id)
         if (!folder.isDirectory) return@locked null
         val state = state(context, id)
-        val bytes = bytes(context, id)
+        val bytes = bytes(context, id).all
         // One that was never set up and has no files has nothing to clear.
         if (keepWanted && state.done == null && bytes == 0L) return@locked null
         val aside = aside(context, id)

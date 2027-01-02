@@ -69,12 +69,14 @@ import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.terminal.PictureAsks
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.ui.DownloadBar
 import com.mtwabpin.kolahal.ui.ErrorTextButton
 import com.mtwabpin.kolahal.ui.GuiSheet
 import com.mtwabpin.kolahal.ui.LineWithPlace
 import com.mtwabpin.kolahal.ui.SheetCloser
 import com.mtwabpin.kolahal.ui.noAutofill
 import com.mtwabpin.kolahal.ui.pictures.MAKE_PICTURES
+import com.mtwabpin.kolahal.ui.rememberDownload
 import com.mtwabpin.kolahal.ui.rememberSheetCloser
 import com.mtwabpin.kolahal.ui.IconLabel
 import com.mtwabpin.kolahal.ui.IntervalSelector
@@ -403,7 +405,7 @@ private fun ScriptSheetPage(
             PluginDataFiles.missing(context, s.id, PluginDataFiles.state(context, s.id).wanted.filter { it.name in s.parsed.data }).sumOf { it.size }
         }
         if (downloads > 0) Text(
-            "Downloads ${downloadsWords(downloads)}",
+            "Downloads ${PluginData.bytes(downloads)} when it is set up",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -559,7 +561,7 @@ private fun ScriptSheetPage(
             ValueRow(
                 STORED_DATA,
                 "What it keeps between runs",
-                PluginData.summary(size),
+                PluginData.bytes(size.all),
                 MaterialTheme.colorScheme.onSurfaceVariant,
                 code = false,
             ) { closer.close { vm.openPluginData(s.id) } }
@@ -661,12 +663,16 @@ private fun ScriptSheetPage(
             if (copy != null && differs) {
                 CompareButton { copyDialog = CopyDialog.COMPARE }
                 // Update or Reset to the shared version. An edited copy asks first; an unedited one changes at once.
-                if (copy.canRestore) CopyButton(copy) { restoreCopy(vm, s, copy) { copyDialog = CopyDialog.CONFIRM } }
+                if (copy.canRestore) {
+                    val getting by vm.scriptActions.getting.collectAsStateWithLifecycle()
+                    CopyButton(copy, updating = copy.shared?.key in getting) { restoreCopy(vm, s, copy) { copyDialog = CopyDialog.CONFIRM } }
+                }
             }
             ErrorTextButton(onClick = { confirmDelete = true }, if (differs) Modifier else Modifier.wordsAtStart()) {
                 IconLabel(R.drawable.ic_delete, "Delete")
             }
         }
+        rememberDownload(copy?.shared?.key)?.let { DownloadBar(it, Modifier.padding(top = 12.dp)) }
     }
 
     editingSecret?.let { d ->

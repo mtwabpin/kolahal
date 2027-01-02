@@ -25,6 +25,7 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -65,11 +66,13 @@ import com.mtwabpin.kolahal.data.shortTime
 import com.mtwabpin.kolahal.script.PluginFolders
 import com.mtwabpin.kolahal.script.ScriptAccess
 import com.mtwabpin.kolahal.script.ScriptWorker
+import com.mtwabpin.kolahal.ui.DownloadBar
 import com.mtwabpin.kolahal.ui.LabeledIconButton
 import com.mtwabpin.kolahal.ui.editor.EditorLogic
 import com.mtwabpin.kolahal.ui.home.scriptColor
 import com.mtwabpin.kolahal.ui.largeText
 import com.mtwabpin.kolahal.ui.relative
+import com.mtwabpin.kolahal.ui.rememberDownload
 import com.mtwabpin.kolahal.ui.theme.WordsOn
 import com.mtwabpin.kolahal.ui.theme.rememberWordsOn
 import com.mtwabpin.kolahal.ui.turned
@@ -121,6 +124,8 @@ internal fun ScriptCard(
     expanded: Boolean,
     /** How a copy from Get plugins compares with its source. Null for a script the user wrote. */
     copy: ScriptCopy?,
+    /** It is being updated: its Update is off until that is done. */
+    updating: Boolean,
     ttyOnly: Boolean,
     onExpand: () -> Unit,
     onClick: () -> Unit,
@@ -177,12 +182,13 @@ internal fun ScriptCard(
         } else null,
         copy?.takeIf { it.canRestore }?.let { c ->
             if (c.state == CopyState.NEW_VERSION) Pill(
-                "New version",
-                "Update",
+                "New version".takeUnless { updating },
+                if (updating) "Updating" else "Update",
                 R.drawable.ic_arrow_up,
+                enabled = !updating,
                 onRestore
             )
-            else Pill("Edited", "Reset", R.drawable.ic_refresh, onRestore)
+            else Pill("Edited", "Reset", R.drawable.ic_refresh, enabled = !updating, onClick = onRestore)
         },
     )
     // Show on or off at a glance: an on script's card uses the theme color, an off script's card fades into the page.
@@ -305,6 +311,10 @@ internal fun ScriptCard(
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
             ) { controls() }
+            // Its data may still come after it has the new code.
+            rememberDownload(copy?.shared?.key)?.let {
+                DownloadBar(it, Modifier.padding(start = GUTTER, top = 8.dp, end = 4.dp), words = words.grey, accent = words.accent)
+            }
             if (expanded) ScriptDetails(
                 info,
                 words,
@@ -313,6 +323,7 @@ internal fun ScriptCard(
                 planned,
                 folders,
                 copy,
+                updating,
                 onAccess,
                 onNotify,
                 onCompare,
@@ -336,8 +347,8 @@ internal const val TTY_ONLY = "TTY style only"
 /** What a screen reader says of the mark on a card whose script has the internet together with private data. */
 internal const val PRIVATE_ONLINE_MARK = "Can read private data and use the internet"
 
-/** A pill on a card: what it says ([label], muted, may be null) and what a tap does ([action], with [icon]). */
-private class Pill(val label: String?, val action: String, val icon: Int, val onClick: () -> Unit)
+/** A pill on a card: what it says ([label], muted, may be null) and what a tap does ([action], with [icon]), unless it isn't [enabled]. */
+private class Pill(val label: String?, val action: String, val icon: Int, val enabled: Boolean = true, val onClick: () -> Unit)
 
 /**
  * The colors of a pill on a card: its [ground], its [words] and icon, and its [edge].
@@ -376,6 +387,7 @@ private fun CardPill(pill: Pill, card: Color) {
     val text = ButtonDefaults.textStyleFor(size)
     OutlinedButton(
         onClick = pill.onClick,
+        enabled = pill.enabled,
         shapes = ButtonDefaults.shapesFor(size),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = legibleOn(card, colors.primary, WORDS_CONTRAST)),
         border = BorderStroke(1.dp, legibleOn(card, colors.outline, EDGE_CONTRAST)),
@@ -422,6 +434,7 @@ private fun ScriptDetails(
     planned: Long?,
     folders: Map<Long, PluginFolder>?,
     copy: ScriptCopy?,
+    updating: Boolean,
     onAccess: (String, Boolean) -> Unit,
     onNotify: (Boolean) -> Unit,
     onCompare: () -> Unit,
@@ -493,7 +506,7 @@ private fun ScriptDetails(
         val folder = folders?.get(s.id)
         if (folder != null && folder.name == null && grants.allows(PluginFolders.USES)) {
             ProblemLine(R.drawable.ic_folder, words.error, AnnotatedString(FOLDER_LOST), words, textColor = words.error) {
-                TextAction(PICK_FOLDER, words, onPickFolder)
+                TextAction(PICK_FOLDER, words, onClick = onPickFolder)
             }
         }
         if (copy != null && copy.differs) {
@@ -504,13 +517,13 @@ private fun ScriptDetails(
                     words,
                     hint = "Updating replaces your edits".takeIf { copy.edited },
                 ) {
-                    if (copy.edited) TextAction("Compare", words, onCompare)
-                    TextAction("Update", words, onRestore)
+                    if (copy.edited) TextAction("Compare", words, onClick = onCompare)
+                    TextAction(if (updating) "Updating" else "Update", words, enabled = !updating, onClick = onRestore)
                 }
             } else {
                 ProblemLine(R.drawable.ic_edit, warn, AnnotatedString("Edited by you"), words) {
-                    TextAction("Compare", words, onCompare)
-                    if (copy.canRestore) TextAction("Reset to shared version", words, onRestore)
+                    TextAction("Compare", words, onClick = onCompare)
+                    if (copy.canRestore) TextAction("Reset to shared version", words, enabled = !updating, onClick = onRestore)
                 }
             }
         }
@@ -713,7 +726,7 @@ private fun ProblemLine(
  * the space around it. With large text it is under the text, and as tall as its words need.
  */
 @Composable
-private fun TextAction(label: String, on: WordsOn, onClick: () -> Unit) {
+private fun TextAction(label: String, on: WordsOn, enabled: Boolean = true, onClick: () -> Unit) {
     val size = ButtonDefaults.ExtraSmallContainerHeight
     val line = MaterialTheme.typography.bodyMedium.lineHeightDp()
     val large = largeText()
@@ -724,6 +737,7 @@ private fun TextAction(label: String, on: WordsOn, onClick: () -> Unit) {
     }
     TextButton(
         onClick = onClick,
+        enabled = enabled,
         shapes = ButtonDefaults.shapesFor(size),
         colors = ButtonDefaults.textButtonColors(contentColor = on.accent),
         contentPadding = ButtonDefaults.contentPaddingFor(size),
@@ -748,10 +762,12 @@ private fun Pills(content: @Composable FlowRowScope.() -> Unit) {
  * - Edited, nothing newer: Reset to shared version.
  * - A newer version: Update to its version.
  * The icon uses the error color when the copy is edited, because the edits are lost. Then it asks first.
+ * While it is [updating] it says so, and is off.
  */
 @Composable
-internal fun CopyButton(copy: ScriptCopy, onClick: () -> Unit) {
+internal fun CopyButton(copy: ScriptCopy, updating: Boolean = false, onClick: () -> Unit) {
     val label = when {
+        updating -> "Updating"
         copy.state == CopyState.EDITED -> "Reset to shared version"
         else -> copy.shared?.version?.takeIf { it.isNotBlank() }?.let { "Update to $it" }
             ?: "Update"
@@ -760,6 +776,7 @@ internal fun CopyButton(copy: ScriptCopy, onClick: () -> Unit) {
         label,
         R.drawable.ic_refresh,
         iconTint = if (copy.edited) MaterialTheme.colorScheme.error else null,
+        enabled = !updating,
         onClick = onClick
     )
 }
@@ -775,11 +792,12 @@ internal fun CompareButton(onClick: () -> Unit) =
  * [iconTint] applies only to the icon.
  */
 @Composable
-private fun OutlinedAction(label: String, icon: Int, iconTint: Color? = null, onClick: () -> Unit) {
+private fun OutlinedAction(label: String, icon: Int, iconTint: Color? = null, enabled: Boolean = true, onClick: () -> Unit) {
     val height = ButtonDefaults.MinHeight
     val colors = MaterialTheme.colorScheme
     OutlinedButton(
         onClick = onClick,
+        enabled = enabled,
         shapes = ButtonDefaults.shapesFor(height),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.onSurface),
         border = BorderStroke(1.dp, colors.outline),
@@ -790,7 +808,7 @@ private fun OutlinedAction(label: String, icon: Int, iconTint: Color? = null, on
             painterResource(icon),
             null,
             Modifier.size(ButtonDefaults.iconSizeFor(height)),
-            tint = iconTint ?: colors.onSurface
+            tint = if (enabled) iconTint ?: colors.onSurface else LocalContentColor.current
         )
         Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(height)))
         Text(label, style = ButtonDefaults.textStyleFor(height))

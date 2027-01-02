@@ -17,6 +17,13 @@ class PluginSetupTest {
     private val both = header("@data words.json, birds.jsonl", "@setup")
     private val ready = SetupState(wanted = listOf(a, b), current = listOf(a, b)).let { it.copy(done = PluginSetup.stamp(both, it)) }
 
+    /** Download again on its Stored data page: it is due, and goes on with the data it has until then. */
+    @Test
+    fun askedForAnewItIsDueAndNotBlocked() {
+        assertTrue(PluginSetup.due(both, ready.copy(again = 5)))
+        assertFalse(PluginSetup.blocked(both, ready.copy(again = 5)))
+    }
+
     @Test
     fun theHeaderSaysWhetherAPluginIsSetUp() {
         assertFalse(PluginSetup.needed(header("@title T")))
@@ -151,6 +158,7 @@ class PluginSetupTest {
     fun theStateIsReadBackAsItWasWritten() {
         for (state in listOf(SetupState(), ready, ready.copy(of = "v1", auto = true, failed = SetupState.Failure("x", "y", 5, 2, said = true)), ready.copy(done = null, failed = SetupState.Failure("setup 1\nx", "It \"failed\"\nTry again", 12345678901234)))) {
             assertEquals(state, SetupState.decode(state.encode()))
+            assertEquals(state.copy(again = 5), SetupState.decode(state.copy(again = 5).encode()))
         }
         for (broken in listOf("", "[]", "{", "null", "{\"wanted\":3}", "{\"wanted\":[1,{\"name\":\"x\"}]}")) assertEquals(broken, SetupState(), SetupState.decode(broken))
     }
@@ -166,7 +174,7 @@ class PluginSetupTest {
             val e = runCatching { SetupStep.of("Reading", done, total) }.exceptionOrNull()
             assertTrue("$done of $total", e?.message.orEmpty().startsWith("setup.step: done and total are numbers"))
         }
-        for (step in listOf(SetupStep("Reading \"words\""), SetupStep("é", 3.0, 10.0))) assertEquals(step, SetupStep.decode(step.encode()))
+        for (step in listOf(SetupStep("Reading \"words\""), SetupStep("é", 3.0, 10.0), SetupStep("Downloading", 3.0, 10.0, bytes = true))) assertEquals(step, SetupStep.decode(step.encode()))
         assertNull("half written", SetupStep.decode("{\"text\":\"Rea"))
     }
 

@@ -25,6 +25,7 @@ import com.mtwabpin.kolahal.script.LineDiff
 import com.mtwabpin.kolahal.script.OptionField
 import com.mtwabpin.kolahal.script.PlannedRuns
 import com.mtwabpin.kolahal.script.PluginData
+import com.mtwabpin.kolahal.script.PluginDownloads
 import com.mtwabpin.kolahal.script.PluginFolders
 import com.mtwabpin.kolahal.script.PluginParts
 import com.mtwabpin.kolahal.script.PluginTemplates
@@ -521,31 +522,52 @@ class ScriptCommands(
 
             else -> Unit
         }
+        // Home shows how far it is, with its data, which comes as soon as the plugin is installed.
+        runBlocking { PluginDownloads.following(entry) { track -> fetch(entry, catalog, replace, track) } }
+    }
+
+    /** Downloads [entry] with its files and its data, as [track] counts them, and installs it or asks first. */
+    private suspend fun fetch(entry: ScriptCatalog.Entry, catalog: ScriptCatalog, replace: Boolean, track: PluginDownloads.Track) {
         val update = scripts.byName(entry.name) != null
+        val data = catalog.missingData(entry)
         val (code, files) = try {
-            catalog.download(entry).let { it to catalog.downloadFiles(entry, it) }
+            catalog.download(entry).let { it to catalog.files(entry, it, track) }
         } catch (e: java.io.IOException) {
             if (!ScriptCatalog.unreachable(e)) throw e
             return error(ScriptCatalog.OFFLINE)
         }
         if (update) {
             val s = catalog.install(entry, code, replace = replace, files = files)
-            info("Updated ${s.name}.${s.lang.ext} to ${entry.version}", scriptCtx(s))
+            val said = PluginDownloads.said(track.data(context, s, data), s.name, update = true)
+            info(listOfNotNull("Updated ${s.name}.${s.lang.ext} to ${entry.version}", said).joinToString("\n"), scriptCtx(s))
             return
         }
-        val consent = InstallConsent.of(entry, code) ?: return installed(catalog.install(entry, code, files = files), entry)
+        val consent = InstallConsent.of(entry, code)
+        if (consent == null) {
+            val s = catalog.install(entry, code, files = files)
+            changes.noFilesWithoutFolder(s.id)
+            track.data(context, s, data)
+            return installed(s, entry)
+        }
         InstallAsks.show(consent) {
             background("plugin get") {
                 val s = catalog.install(entry, code, consent.allow, serviceSeen = consent.notice?.fingerprint, files = files)
-                installed(s, entry)
+                changes.noFilesWithoutFolder(s.id)
                 if (PluginFolders.USES in consent.uses) ui.pickPluginFolder(s)
+                runBlocking {
+                    PluginDownloads.following(entry) { after ->
+                        after.expect(track.done + data)
+                        after.add(track.done)
+                        after.data(context, s, data)
+                    }
+                }
+                installed(s, entry)
             }
         }
     }
 
     /** What `plugin get` says of [s], just installed from [entry]: its timers, and what it may use. */
     private fun installed(s: Script, entry: ScriptCatalog.Entry) {
-        changes.noFilesWithoutFolder(s.id)
         val timer = listOfNotNull(
             s.intervalMin.takeIf { it > 0 }?.let { "Runs every ${CommandParsing.formatInterval(it)}" },
             s.atTimes.takeIf { it.isNotEmpty() }?.let { "Runs daily at ${it.joinToString(", ")}" },

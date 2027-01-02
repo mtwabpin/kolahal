@@ -167,7 +167,7 @@ internal fun CompareDialog(
                         }
                     }
                 }
-                if (copy.canRestore) Row(Modifier.padding(16.dp)) { CopyButton(copy, onReset) }
+                if (copy.canRestore) Row(Modifier.padding(16.dp)) { CopyButton(copy, onClick = onReset) }
             }
         }
     }

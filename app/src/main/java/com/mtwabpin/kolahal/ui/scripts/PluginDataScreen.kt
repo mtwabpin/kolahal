@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -13,6 +14,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -31,9 +33,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.R
 import com.mtwabpin.kolahal.data.takeWhole
+import com.mtwabpin.kolahal.script.ComingData
 import com.mtwabpin.kolahal.script.PluginData
 import com.mtwabpin.kolahal.script.ScriptMeta
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.ui.ComingBar
 import com.mtwabpin.kolahal.ui.ConfirmDialog
 import com.mtwabpin.kolahal.ui.EmptyPage
 import com.mtwabpin.kolahal.ui.EmptyPicture
@@ -43,6 +47,7 @@ import com.mtwabpin.kolahal.ui.IconLabel
 import com.mtwabpin.kolahal.ui.MenuPopup
 import com.mtwabpin.kolahal.ui.PageBack
 import com.mtwabpin.kolahal.ui.PageHint
+import com.mtwabpin.kolahal.ui.GroupHeader
 import com.mtwabpin.kolahal.ui.animatedItem
 import com.mtwabpin.kolahal.ui.animatedItemsIndexed
 import com.mtwabpin.kolahal.ui.copyText
@@ -110,13 +115,15 @@ private class DataViews(val of: String, val beautified: String?, val parsed: Str
 
 /**
  * A plugin's Stored data ([PluginData]), opened from its sheet: what it keeps with `store.set`, and
- * what Kolahal keeps for it there (the items `rss.fresh` saw, `http.cached`'s responses), and how large its
- * database is, and its data files.
+ * what Kolahal keeps for it there (the items `rss.fresh` saw, `http.cached`'s responses), and its database and data files.
+ * - First how much each of those takes, a row each that says whether it is in a backup ([SizeRow]), with all of it under the title.
  * - Each key, sorted, in the code font, with its value as text under it. A long value shows its first
  *   lines; a tap on its row shows all of it (a very long one up to a limit, [opened]), and another tap its first lines
  *   again. A long-press opens a menu: Copy, and for stringified JSON Beautify as JSON or Parse and beautify
  *   as JSON, which show it indented ([DataRow]). It reads only: a plugin's code sets its values.
- * - Clear data at the bottom, in a thumb's reach. Its dialog says what goes and what stays. Then the
+ * - Download again at the bottom, for a plugin whose data files have an address: it gets them anew and keeps what it saved. While
+ *   they come, their row shows it and the button is Cancel.
+ * - Clear data beside it, in a thumb's reach. Its dialog says what goes and what stays. Then the
  *   page says there is none, and the snackbar offers Undo, which puts back exactly what was there.
  * - It reads the store again after a run of the plugin and after Clear data or its Undo, here or by
  *   `plugin data`.
@@ -137,37 +144,45 @@ internal fun PluginDataScreen(vm: TerminalViewModel) {
     val data by produceIo<Map<String, String>?>(null, s.id, s.lastRun, version, what = "Reading a plugin's stored data") {
         vm.scriptActions.storedData(s)
     }
-    val (database, files) = produceIo(0L to 0L, s.id, s.lastRun, version, what = "Reading the size of a plugin's database") {
-        vm.scriptActions.databaseBytes(s)
-    }.value
+    val context = LocalContext.current
+    val coming by remember(s.name) { ComingData.flow(context.applicationContext, s.name) }.collectAsStateWithLifecycle(null)
+    val size by produceIo<PluginData.Size?>(null, s.id, s.lastRun, version, coming == null, what = "Reading the size of a plugin's data") {
+        vm.scriptActions.dataSize(s)
+    }
+    val anew by produceIo(false, s.id, s.enabled, s.lastRun, what = "Reading where a plugin's data files are from") { vm.scriptActions.canDownloadAgain(s) }
     var confirm by rememberSaveable { mutableStateOf(false) }
     val title = remember(s.code, s.name) { ScriptMeta.title(s.code) ?: s.name }
 
     GuiTheme {
         val snackbar = rememberNoticeSnackbar(vm)
         val shown = data
-        // Counted once a read, not at each recomposition: every key and value is encoded to count it.
-        val size = remember(shown, database, files) { shown?.let { PluginData.size(it).copy(database = database, files = files) } }
+        val keeps = size?.takeIf { !it.isNone }
         GuiListPage(
             title = { Text(STORED_DATA) },
             subtitle = {
-                Text(
-                    listOfNotNull("${s.name}.${s.lang.ext}", size?.takeIf { !it.isNone }?.let { PluginData.summary(it) })
-                        .joinToString(" · "),
-                )
+                Text(listOfNotNull(title, keeps?.let { PluginData.bytes(it.all) }).joinToString(" · "))
             },
             onBack = vm::closeScreen,
             snackbar = snackbar,
             actions = {
+                if (coming?.going == true) TextButton(shapes = ButtonDefaults.shapes(), onClick = { vm.scriptActions.stopDownloadAgain(s) }) { Text("Cancel") }
+                else if (anew && coming == null) TextButton(shapes = ButtonDefaults.shapes(), onClick = { vm.scriptActions.downloadAgain(s) }) {
+                    IconLabel(R.drawable.ic_download, "Download again")
+                }
                 Spacer(Modifier.weight(1f))
-                if (size?.isNone == false) ErrorTextButton(onClick = { confirm = true }) {
+                if (keeps != null) ErrorTextButton(onClick = { confirm = true }) {
                     IconLabel(R.drawable.ic_delete, "Clear data")
                 }
             },
         ) {
+            if (shown == null || size == null) return@GuiListPage
+            val rows = keeps?.let(::sizeRows).orEmpty()
+            animatedItemsIndexed(rows, key = { _, r -> "size:" + r.title }) { i, r ->
+                SizeRow(r, i, rows.size, coming.takeIf { r.downloads }) { vm.scriptActions.startNextData(s) }
+            }
+            if (rows.isNotEmpty() && shown.isNotEmpty()) item(key = "values") { GroupHeader("Saved values") }
             when {
-                shown == null -> Unit
-                shown.isEmpty() -> if (database == 0L && files == 0L) animatedItem(key = "none") {
+                shown.isEmpty() -> if (rows.isEmpty()) animatedItem(key = "none") {
                     EmptyPage(EmptyPicture.DATA, "No stored data", "What this plugin saves is listed here")
                 }
                 else -> {
@@ -178,23 +193,14 @@ internal fun PluginDataScreen(vm: TerminalViewModel) {
                     }
                 }
             }
-            if (database > 0) animatedItem(key = "database") {
-                PageHint("Its database takes ${PluginData.bytes(database)}: the tables it made with db.exec.")
-            }
-            if (files > 0) animatedItem(key = "files") {
-                PageHint("Its data files take ${PluginData.bytes(files)}, with the tables its setup made of them. They aren't in a backup.")
-            }
-            if (size?.isNone == false) animatedItem(key = "about") {
-                PageHint(
-                    "What the plugin keeps between runs, with store.set and db.exec. Clear data leaves its code, options, " +
-                            "secrets and timers. Terminal: plugin data ${s.name} · plugin data ${s.name} clear",
-                )
+            if (keeps != null) animatedItem(key = "about") {
+                PageHint("Clear data deletes all of this, also what the plugin saved. Its code, options, secrets and timers stay.")
             }
         }
 
         if (confirm) ConfirmDialog(
             "Clear data?",
-            PluginData.clearText(title, shown?.size ?: 0, database > 0, files > 0),
+            PluginData.clearText(title, shown?.size ?: 0, (size?.database ?: 0) > 0, (size?.data ?: 0) > 0),
             "Clear",
             icon = R.drawable.ic_delete,
             onDismiss = { confirm = false },
@@ -203,6 +209,31 @@ internal fun PluginDataScreen(vm: TerminalViewModel) {
             vm.scriptActions.clearData(s)
         }
     }
+}
+
+/** One kind of what a plugin keeps: what it is, what becomes of it, and the [bytes] it takes. [downloads]: it is the files that are downloaded. */
+internal data class DataSize(val title: String, val about: String, val bytes: Long, val downloads: Boolean = false)
+
+/** The rows of the page for [size], those of a kind that there is none of left out. The saved values are rows of their own, so they aren't here. */
+internal fun sizeRows(size: PluginData.Size): List<DataSize> = listOf(
+    DataSize("Saved by the plugin", "Such as your progress. In your backup", size.database),
+    DataSize("Downloaded files", "Can be downloaded again. Not in your backup", size.files, downloads = true),
+    DataSize("Database made from them", "Made again when needed. Not in your backup", size.made),
+).filter { it.bytes > 0 }
+
+/** The test tag of a row that says how much one kind of data takes, then a space and its title. */
+internal const val DATA_SIZE_TAG = "plugin-data-size"
+
+/** [row] with how much it takes at its end. While its files come anew, or can't, that is in the place of what it is ([coming]). */
+@Composable
+private fun SizeRow(row: DataSize, index: Int, count: Int, coming: ComingData?, onStart: () -> Unit) {
+    SegmentedListItem(
+        shapes = segShapes(index, count),
+        colors = segColors(),
+        supportingContent = { if (coming == null) Text(row.about) else ComingBar(coming, Modifier.padding(top = 4.dp), onStart) },
+        trailingContent = { Text(PluginData.bytes(row.bytes), style = MaterialTheme.typography.bodyMedium) },
+        modifier = Modifier.fillMaxWidth().testTag("$DATA_SIZE_TAG ${row.title}"),
+    ) { Text(row.title) }
 }
 
 /** How a row shows its value: as stored, or as indented JSON ([PluginData.beautified], [PluginData.parsedAndBeautified]). */

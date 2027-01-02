@@ -124,4 +124,19 @@ class PackDownloadTest {
         assertFalse("of the same size", PackDownload.isOf(same, "abd"))
         assertFalse(PackDownload.isOf(same.copy(size = 4), "abc"))
     }
+
+    /** What is downloaded in all is known before the first file, and counts only what isn't here. */
+    @Test
+    fun itSaysHowMuchComes() {
+        val files = files(300)
+        val here = files.drop(2).associate { it.name to textOf(it) }
+        val said = ConcurrentLinkedQueue<Long>()
+        soon {
+            PackDownload.all(files, { here[it.name] }, coming = { said += it }) { f ->
+                assertEquals(1, said.size)
+                textOf(f)
+            }
+        }
+        assertEquals(listOf(files[0].size + files[1].size), said.toList())
+    }
 }

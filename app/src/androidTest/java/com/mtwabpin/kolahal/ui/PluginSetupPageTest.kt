@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -122,7 +123,7 @@ class PluginSetupPageTest {
     private fun shows(text: String) = waitUntil("the page shows $text", 30_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
 
     @Test
-    fun aSmallSetupStartsAtOnceAndThePageOpens() {
+    fun oneWithNothingToDownloadStartsAtOnceAndThePageOpens() {
         have(plugin(), """[{"id":1},{"id":2}]""")
         open { vm ->
             waitUntil("its page opens by itself", 60_000) { subtitle(vm) == "2 words" }
@@ -146,14 +147,15 @@ class PluginSetupPageTest {
         }
     }
 
-    /** One of 12 MB says so and waits. Nobody answers at its address, so it fails then. */
+    /** Whatever its size, a download says how much it is and waits for Download. Nobody answers at its address, so it fails then. */
     @Test
-    fun aLargeDownloadAsksFirst() {
+    fun aDownloadAsksFirst() {
         val s = plugin()
-        PluginDataFiles.want(context, s.id, listOf(DataFile("words.json", 12_000_000, "a".repeat(64), "https://127.0.0.1:1/words.json")))
+        PluginDataFiles.want(context, s.id, listOf(DataFile("words.json", 12_000, "a".repeat(64), "https://127.0.0.1:1/words.json")))
         open { vm ->
             shows("Set up Learn")
-            shows("Downloads 12 MB")
+            shows("Downloads 12 kB")
+            shows("Download")
             compose.onNodeWithTag(pageButtonTag(0)).performClick()
             waitUntil("it can't be downloaded", 60_000) { setup(vm)?.stage == SetupShown.Stage.FAILED }
             shows("Learn couldn't be set up")
@@ -170,6 +172,29 @@ class PluginSetupPageTest {
             compose.onNodeWithTag(pageButtonTag(0)).performClick()
             waitUntil("it asks again", 30_000) { setup(vm)?.stage == SetupShown.Stage.ASK }
             shows("Set up")
+        }
+    }
+
+    /** An update's data can't come: its page goes on with the data it has, says why, and has a button that tries at once. Then it comes, and the page shows it. */
+    @Test
+    fun theDataOfAnUpdateShowsAsABar() {
+        val s = plugin()
+        have(s, """[{"id":1}]""")
+        open { vm ->
+            waitUntil("its page opens", 60_000) { subtitle(vm) == "1 words" }
+            PluginDataFiles.want(context, s.id, listOf(DataFile("words.json", 12_000, "a".repeat(64), "https://127.0.0.1:1/words.json")))
+            PluginSetups.start(context, s, asked = false).result.get()
+            shows("Try again")
+            compose.onNodeWithTag(DOWNLOAD_BAR_TAG).assertExists()
+            assertTrue("the page stays", subtitle(vm) == "1 words" && setup(vm) == null)
+            have(s, """[{"id":1},{"id":2},{"id":3}]""")
+            compose.onNodeWithText("Try again").performClick()
+            waitUntil("the page shows the new data", 60_000) {
+                // The page loads anew by an effect, and those run only while the test waits for the page.
+                compose.waitForIdle()
+                subtitle(vm) == "3 words"
+            }
+            waitUntil("the bar is gone", 30_000) { compose.onAllNodesWithTag(DOWNLOAD_BAR_TAG).fetchSemanticsNodes().isEmpty() }
         }
     }
 

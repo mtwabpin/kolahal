@@ -193,4 +193,13 @@ class PluginDataTest {
         // Whitespace around it is fine.
         assertEquals(lines("{", "  \"a\": 1", "}"), PluginData.beautified("  {\"a\":1}\n"))
     }
+
+    /** What its setup downloaded and what it made of that are its data files together, as one word of `plugin data`. */
+    @Test
+    fun theWholeSizeCountsEachKindOnce() {
+        val size = PluginData.Size(2, 12, database = 37_000, files = 15_000_000, made = 18_000_000)
+        assertEquals(33_037_012L, size.all)
+        assertEquals("2 keys · 12 B · database 37 kB · data files 33 MB", PluginData.summary(size))
+        assertFalse(PluginData.Size(0, 0, made = 1).isNone)
+    }
 }

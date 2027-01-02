@@ -17,6 +17,7 @@ class SetupWordsTest {
         assertEquals("Reading words", SetupWords.text(of(SetupShown.Stage.WORKING, step = "Reading words")))
         assertEquals("Starting", SetupWords.text(of(SetupShown.Stage.WORKING)))
         assertEquals("No room", SetupWords.text(of(SetupShown.Stage.FAILED, why = "No room")))
-        assertEquals(listOf("Set up", "Cancel", "Try again", null), SetupShown.Stage.entries.map(SetupWords::button))
+        assertEquals(listOf("Download", "Cancel", "Try again", null), SetupShown.Stage.entries.map { SetupWords.button(of(it, 1)) })
+        assertEquals("nothing to download", "Set up", SetupWords.button(of(SetupShown.Stage.ASK)))
     }
 }

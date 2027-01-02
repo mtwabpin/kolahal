@@ -1474,6 +1474,8 @@ what it's about, long after the command that wrote it has finished.
      =no_backup/plugin-data/<id>/=. The database is built beside the one in use and takes its place at the end. Runs have it attached as
      =data=, to read; only a setup writes it, which =SqlCheck= sees to. =db.load= reads a file item by item
      ([[src:script/DataItems.kt::internal class DataItems][DataItems]]). [[src:terminal/PluginPageSetup.kt::internal class PluginPageSetup][PluginPageSetup]] follows a setup for the plugin's page.
+     [[src:script/ComingData.kt::data class ComingData][ComingData]] is the bar that says where the next data of one that goes on with its old data is, and
+     [[src:script/PluginDownloads.kt::internal object PluginDownloads][PluginDownloads]] counts an install or an update you asked for, its files and then its data, for the bars in home and the lists.
    - What you share with a plugin (=@share=) comes to =ShareToPluginActivity=, a sheet over the other app.
      [[src:script/PluginShare.kt::object PluginShare][PluginShare]] reads the intent as untrusted, and after your tap puts the event and the picture in a
      folder in the cache, whose name the run gets (WorkManager carries 10 KB at most). [[src:script/PluginShare.kt::object ShareTargets][ShareTargets]] switches the

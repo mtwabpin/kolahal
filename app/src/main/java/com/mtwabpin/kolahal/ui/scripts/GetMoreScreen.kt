@@ -1,6 +1,7 @@
 // REVIEWED: no
 package com.mtwabpin.kolahal.ui.scripts
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -70,6 +71,7 @@ import com.mtwabpin.kolahal.shader.SharedShader
 import com.mtwabpin.kolahal.terminal.Screen
 import com.mtwabpin.kolahal.terminal.ServiceAsks
 import com.mtwabpin.kolahal.terminal.TerminalViewModel
+import com.mtwabpin.kolahal.ui.DownloadBar
 import com.mtwabpin.kolahal.ui.LineWithPlace
 import com.mtwabpin.kolahal.ui.SearchPageBack
 import com.mtwabpin.kolahal.ui.SheetTitle
@@ -88,6 +90,7 @@ import com.mtwabpin.kolahal.ui.announced
 import com.mtwabpin.kolahal.ui.largeText
 import com.mtwabpin.kolahal.ui.placeOf
 import com.mtwabpin.kolahal.ui.produceIo
+import com.mtwabpin.kolahal.ui.rememberDownload
 import com.mtwabpin.kolahal.ui.rememberNoticeSnackbar
 import com.mtwabpin.kolahal.ui.resultOf
 import com.mtwabpin.kolahal.ui.SearchField
@@ -518,15 +521,18 @@ private fun SharedRow(
         colors = segColors(),
         overlineContent = {
             Text(
-                listOfNotNull(e.kind.one.takeIf { named }, sharedFile(e)).joinToString(" · "),
+                listOfNotNull(e.kind.one.takeIf { named }, sharedFile(e), downloadSize(e, shared)).joinToString(" · "),
                 style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         },
         supportingContent = {
-            Column {
-                Text(
+            Column(Modifier.animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())) {
+                // How far it is takes the description's place, so the row stays about as tall.
+                val progress = rememberDownload(e.key)
+                if (progress != null) DownloadBar(progress, Modifier.padding(top = 4.dp), accent = rowWords().accent)
+                else Text(
                     listOfNotNull(
                         e.desc.ifBlank { null },
                         addedSource(e)?.let { "From $it" },
@@ -566,7 +572,7 @@ private fun rememberWordsRoom(): DpSize {
 
 /**
  * The button of a row: Install or Update ([onGet]), or Uninstall for one that is installed and up to date. While it is [busy]
- * it shows that it is working, and a tap does nothing. Where there is nothing to do, why, in the same place ([shortStateLabel]).
+ * it shows that it is working and is off. One whose data still comes can be uninstalled. Where there is nothing to do, why, in the same place ([shortStateLabel]).
  * A screen reader hears the title with the word. Until its state is read, only its room is there ([wordsRoom]).
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -577,7 +583,7 @@ private fun RowButton(
     val padding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
     val label: @Composable (String) -> Unit = { word ->
         Box(Modifier.sizeIn(minWidth = wordsRoom.width, minHeight = wordsRoom.height), contentAlignment = Alignment.Center) {
-            if (busy) LoadingIndicator(Modifier.size(24.dp), color = LocalContentColor.current)
+            if (busy && shared?.state != ScriptCatalog.State.INSTALLED) LoadingIndicator(Modifier.size(24.dp), color = LocalContentColor.current)
             else Text(word, style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false)
         }
     }
@@ -592,14 +598,14 @@ private fun RowButton(
         }
     }
     val says = when {
-        !busy -> word
+        !busy || word == UNINSTALL -> word
         word == INSTALL -> "Installing"
         else -> "Updating"
     }
     val modifier = Modifier
         .testTag(rowButtonTag(e.key))
         .semantics { contentDescription = "$says ${e.title}" }
-    if (word == UNINSTALL && !busy) OutlinedButton(
+    if (word == UNINSTALL) OutlinedButton(
         shapes = ButtonDefaults.shapes(),
         onClick = onUninstall,
         contentPadding = padding,
@@ -607,11 +613,23 @@ private fun RowButton(
     ) { label(word) }
     else FilledTonalButton(
         shapes = ButtonDefaults.shapes(),
-        onClick = { if (!busy) onGet() },
+        onClick = onGet,
+        enabled = !busy,
         contentPadding = padding,
         modifier = modifier,
     ) { label(word) }
 }
+
+/**
+ * How much installing [e] downloads, with the data that its setup needs, on its row: "28 MB". Null below [SAYS_SIZE_FROM], for one that is
+ * installed, and for a shader, which is small.
+ */
+private fun downloadSize(e: ScriptSources.Listed, shared: SharedState?): String? {
+    if (e !is ScriptCatalog.Entry || shared?.state != ScriptCatalog.State.NOT_INSTALLED) return null
+    return (e.files + e.data).distinctBy { it.sha256 }.sumOf { it.size }.takeIf { it >= SAYS_SIZE_FROM }?.let(PluginData::bytes)
+}
+
+private const val SAYS_SIZE_FROM = 1_000_000L
 
 /** The button on the row of the one with [key] ([ScriptSources.Listed.key]). */
 internal fun rowButtonTag(key: String) = "get-$key"
@@ -754,9 +772,6 @@ internal fun bringsWords(names: Collection<String>): String? {
     ).takeIf { it.isNotEmpty() }?.joinToString("; ")
 }
 
-/** What a plugin's sheets say of the data files its setup downloads, [bytes] of them, after "Downloads". */
-internal fun downloadsWords(bytes: Long): String = "${PluginData.bytes(bytes)} when it is set up"
-
 /**
  * One shared script's page of the sheet: what it is, its pictures, how it runs, what it uses, its code, and
  * Install, Update or Uninstall ([onUninstall]). [place] is where it is in the list ("3 of 40"). It scrolls on its own.
@@ -802,6 +817,7 @@ private fun SharedPage(
         about = e.desc,
         place = place,
         actions = {
+            rememberDownload(e.key)?.let { DownloadBar(it, Modifier.padding(bottom = 12.dp)) }
             SharedButtons(
                 state,
                 e.version,
@@ -835,7 +851,7 @@ private fun SharedPage(
             })
         code?.getOrNull()?.let(::keysWords)?.let { Fact("Keys", it) }
         bringsWords(e.files.map { it.name })?.let { Fact("Brings", it) }
-        if (e.data.isNotEmpty()) Fact("Downloads", downloadsWords(e.data.sumOf { it.size }))
+        downloadSize(e, shared)?.let { Fact("Downloads", it) }
         if (e.tags.isNotEmpty()) Fact("Tags", e.tags.joinToString(", "))
         addedSource(e)?.let { Fact("From", "$it, a source you added") }
         // Installed, it gets what you allow of its @uses items.

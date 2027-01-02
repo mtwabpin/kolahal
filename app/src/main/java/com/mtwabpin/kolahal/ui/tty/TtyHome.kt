@@ -334,6 +334,7 @@ internal fun TtyHome(
                 }
                 // Behind the build flag, so R8 removes the updater from the Play build.
                 if (BuildConfig.SELF_UPDATE && !preview) TtyUpdateProgress()
+                if (!preview) TtyPluginProgress()
                 search?.let { TtySearchSummary(it) } ?: filter?.let { TtyFilterBar(it, filterCount, onClear = calls.onClearFilter) }
                 val suggestionsAuto = remember(configVersion) { config[Keys.SUGGESTIONS_AUTO] }
                 suggestions(!suggestionsAuto || typing)

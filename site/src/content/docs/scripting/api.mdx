@@ -9792,18 +9792,20 @@ page.show({ title: argline, cards: [{ kind: "text", text: meaning }] });
 `db.load` is a list of objects. A `.jsonl` file has one object on each line. At most 20 files, 64 MB each and 256 MB together.
 Kolahal checks each one against the size and the checksum in the plugin list.
 
-**When it is set up.** The first time you open its page. Under 5 MB of downloads the setup starts at once. From 5 MB on, the
-page says how much it downloads and has a **Set up** button. It goes on when you leave the page. Until it is done:
+**When it is set up.** When you install it with `plugin get` or **Install**, its data is downloaded with it and its setup runs, and a bar
+shows how far that is. One that came another way (in a zip, or back from a backup) isn't set up yet: its page says how much it
+downloads and has a **Download** button. It goes on when you leave the page. Until it is done:
 
 - A command of the plugin only logs that it isn't set up yet, with `gui words` to set it up.
 - Its widget says so too, and a tap opens the page.
 - Its timers and events don't run it.
 
 It is set up again when a data file changes or when the number on the `@setup` line does: `@setup` is 1, so write `@setup 2` when
-only the setup's code changed. After an update this happens by itself, and the plugin goes on with its old data until then. From
-5 MB on, it waits for a network that isn't metered. An update that brings a plugin's first `@data` or `@setup` line is set up by
-itself too, but the plugin has no old data, so it doesn't run until that is done. **Clear data** on the plugin's [Stored data](/scripting/overview/#stored-data) page takes the data away, and the next use of
-its page sets it up again.
+only the setup's code changed. After an update this happens by itself, on any network. The plugin goes on with its old data until
+then, and a bar on its page shows how far the new data is, or why it doesn't come, with a button that starts it at once. So **the new code has to
+work with the tables of the versions before too**: a query that names a column or a table they don't have yet fails. Try one in `pcall` (Lua) or
+`try` (JavaScript) first, and go on without the new part when it fails. An update that brings a plugin's first `@data` or `@setup` line is set up by
+itself too, but the plugin has no old data, so it doesn't run until that is done. **Clear data** on the plugin's [Stored data](/scripting/overview/#stored-data) page takes the data away, and its page asks to download it again. **Download again** there gets the files anew and keeps what the plugin saved itself.
 
 **The `data` database**
 

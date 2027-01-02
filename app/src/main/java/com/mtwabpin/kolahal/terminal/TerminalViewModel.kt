@@ -2046,6 +2046,15 @@ class TerminalViewModel(app: Application) :
     /** Cancel on the plugin page of [state] while the plugin is set up. */
     fun pluginPageCancelSetUp(state: PluginPageState) = pluginPages.cancelSetUp(state)
 
+    /** Where the next data of a plugin's page is, for the bar under its title. */
+    fun pluginPageComing(state: PluginPageState) = com.mtwabpin.kolahal.script.ComingData.flow(getApplication(), state.script)
+
+    /** The bar's button on a plugin's page that says where its next data is ([com.mtwabpin.kolahal.script.ComingData]). */
+    fun pluginPageNextData(state: PluginPageState) = pluginPages.nextData(state)
+
+    /** That data is in use now ([PluginPageRuns.dataCame]). */
+    fun pluginPageDataCame(state: PluginPageState) = pluginPages.dataCame(state)
+
     /** Back on the plugin page of [state]: true when its window is to close ([PluginPageRuns.left]). */
     fun leavePluginPage(state: PluginPageState?): Boolean = state == null || pluginPages.left(state)
 

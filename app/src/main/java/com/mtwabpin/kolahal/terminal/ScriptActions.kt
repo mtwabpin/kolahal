@@ -23,6 +23,7 @@ import com.mtwabpin.kolahal.script.DataFile
 import com.mtwabpin.kolahal.script.PluginData
 import com.mtwabpin.kolahal.script.PluginDataFiles
 import com.mtwabpin.kolahal.script.PluginDb
+import com.mtwabpin.kolahal.script.PluginDownloads
 import com.mtwabpin.kolahal.script.PluginFolders
 import com.mtwabpin.kolahal.script.PluginModules
 import com.mtwabpin.kolahal.script.PluginParts
@@ -44,6 +45,7 @@ import com.mtwabpin.kolahal.shader.SharedShader
 import com.mtwabpin.kolahal.terminal.commands.reason
 import com.mtwabpin.kolahal.widgets.WidgetHost
 import com.mtwabpin.kolahal.widgets.WidgetRef
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -389,7 +391,16 @@ class ScriptActions(
      * it was, with the text it was installed from, so it shows as edited or older again.
      */
     fun restore(list: List<Restore>) {
-        if (list.isNotEmpty()) fileOp("update") { restoreNow(list) }
+        if (list.isEmpty()) return
+        val keys = list.map { it.shared.key }.toSet()
+        _getting.update { it + keys }
+        fileOp("update") {
+            try {
+                restoreNow(list)
+            } finally {
+                _getting.update { it - keys }
+            }
+        }
     }
 
     /** A copy as it was before [restore], for Undo. */
@@ -420,11 +431,23 @@ class ScriptActions(
                 PluginDataFiles.state(context, now.id).let { it.wanted to it.of },
                 runCatching { PluginDataFiles.keepOld(context, now.id) }.getOrNull(),
             )
-            runCatching {
-                val copy = scriptCatalog.copy(now, r.shared)
-                if (copy != null && copy.edited && !copy.newer) reset = true
-                scriptCatalog.install(r.shared, sharedScriptCode(r.shared), replace = true, files = sharedScriptFiles(r.shared))
-            }.onSuccess { done += before }.onFailure {
+            // What is new of its data comes after it, which the next copy doesn't wait for.
+            val updated = CompletableDeferred<Result<Unit>>()
+            io {
+                PluginDownloads.following(r.shared) { track ->
+                    var data = 0L
+                    val result = runCatching {
+                        data = scriptCatalog.missingData(r.shared)
+                        val copy = scriptCatalog.copy(now, r.shared)
+                        if (copy != null && copy.edited && !copy.newer) reset = true
+                        scriptCatalog.install(r.shared, sharedScriptCode(r.shared), replace = true, files = sharedScriptFiles(r.shared, track))
+                    }
+                    _getting.update { it - r.shared.key }
+                    updated.complete(result.map { })
+                    result.onSuccess { track.data(context, it, data) }
+                }
+            }
+            updated.await().onSuccess { done += before }.onFailure {
                 before.old?.let { old -> PluginDataFiles.dropOld(context, old) }
                 failed += "${now.name} (${it.reason()})"
             }
@@ -546,8 +569,38 @@ class ScriptActions(
     /** What [s] keeps ([PluginData]), sorted by key. Off the main thread. */
     fun storedData(s: Script): Map<String, String> = PluginData.read(context, s)
 
-    /** How much of the phone the database of [s] takes, in bytes, and its data files: 0 without. Off the main thread. */
-    fun databaseBytes(s: Script): Pair<Long, Long> = PluginDb.bytes(context, s.id) to PluginDataFiles.bytes(context, s.id)
+    /** How much of the phone what [s] keeps takes ([PluginData.Size]). Off the main thread. */
+    fun dataSize(s: Script): PluginData.Size = PluginData.size(context, s)
+
+    /** Whether the data files of [s] can be downloaded anew: it is on, and the phone knows where each is from. Off the main thread. */
+    fun canDownloadAgain(s: Script): Boolean {
+        val files = PluginDataFiles.state(context, s.id).wanted.filter { it.name in s.parsed.data }
+        return s.enabled && !scripts.notSetUp(s) && files.isNotEmpty() && files.all { it.url != null }
+    }
+
+    /**
+     * Download again on the Stored data page: the data files of [s] are downloaded anew and set up, and what it saved itself stays.
+     * It goes on with the data it has until then. Where it is, [ComingData.flow] says.
+     */
+    fun downloadAgain(s: Script) = io {
+        PluginDataFiles.again(context, s.id, on = true)
+        nextDataNow(s)
+    }
+
+    /** The button of the bar that says where the next data of [s] is ([ComingData.button]). */
+    fun startNextData(s: Script) = io { nextDataNow(s) }
+
+    private suspend fun nextDataNow(s: Script) {
+        withContext(Dispatchers.IO) { PluginSetups.startNow(context, s) }?.let { host.notice(it, error = true) }
+    }
+
+    /** Cancel on the Stored data page while the data of [s] is downloaded anew: the data it has stays as it is. */
+    fun stopDownloadAgain(s: Script) = io {
+        withContext(Dispatchers.IO) {
+            PluginSetups.cancel(context, s.id).result.get()
+            PluginDataFiles.again(context, s.id, on = false)
+        }
+    }
 
     /**
      * Clear data on the Stored data page: clears what [s] keeps, and says so with Undo, which puts back
@@ -774,10 +827,10 @@ class ScriptActions(
 
     /**
      * The text of each file that [e] brings, by its name ([ScriptCatalog.files]). Its modules and shaders are downloaded once too.
-     * Its web files aren't kept here: they may be several MB, and [sharedCode] stays for as long as Kolahal runs.
+     * Its web files aren't kept here: they may be several MB, and [sharedCode] stays for as long as Kolahal runs. [track] counts what comes.
      */
-    suspend fun sharedScriptFiles(e: ScriptCatalog.Entry): Map<String, String> = withContext(Dispatchers.IO) {
-        scriptCatalog.files(e, sharedScriptCode(e)) { sharedCode[it.sha256] }.also { all -> (e.modules + e.shaders).forEach { sharedCode[it.sha256] = all.getValue(it.name) } }
+    internal suspend fun sharedScriptFiles(e: ScriptCatalog.Entry, track: PluginDownloads.Track? = null): Map<String, String> = withContext(Dispatchers.IO) {
+        scriptCatalog.files(e, sharedScriptCode(e), track) { sharedCode[it.sha256] }.also { all -> (e.modules + e.shaders).forEach { sharedCode[it.sha256] = all.getValue(it.name) } }
     }
 
     /** The text of the one file [f] that [e] brings, to read on its sheet. */
@@ -787,16 +840,16 @@ class ScriptActions(
         if (PluginPack.isWeb(f.name)) sharedCode[f.sha256] ?: scriptCatalog.download(e, f)
         else sharedCode.getOrPut(f.sha256) { scriptCatalog.download(e, f) }
 
-    /** What is being downloaded and installed or updated, by [ScriptSources.Listed.key]: its row in Get more says so. */
+    /** What is being downloaded and installed or updated, by [ScriptSources.Listed.key]: its buttons are off until that is done. How far it is, is in [PluginDownloads]. */
     private val _getting = MutableStateFlow(emptySet<String>())
     val getting: StateFlow<Set<String>> = _getting.asStateFlow()
 
-    /** Runs [block] as an install of [e] that its row shows ([getting]). Offline, one message says so. */
-    internal fun installing(e: ScriptSources.Listed, block: suspend () -> Unit) {
+    /** Runs [block] as an install of [e] that its row shows ([getting], [PluginDownloads]). Offline, one message says so. */
+    internal fun installing(e: ScriptSources.Listed, block: suspend (PluginDownloads.Track) -> Unit) {
         _getting.update { it + e.key }
         fileOp("install") {
             try {
-                block()
+                PluginDownloads.following(e, block)
             } catch (x: IOException) {
                 if (!ScriptCatalog.unreachable(x)) throw x
                 notice(ScriptCatalog.OFFLINE, error = true)
@@ -815,24 +868,30 @@ class ScriptActions(
      */
     fun getShared(e: ScriptCatalog.Entry) {
         if (e.key in _getting.value) return
-        installing(e) {
+        installing(e) { track ->
             val code = sharedScriptCode(e)
             // Downloaded before the question, so that agreeing to it installs.
-            val files = sharedScriptFiles(e)
+            val files = sharedScriptFiles(e, track)
             val installed = scripts.all()
             when (scriptCatalog.state(e, installed)) {
                 ScriptCatalog.State.NOT_INSTALLED -> {
                     val consent = InstallConsent.of(e, code)
-                    if (consent == null) installSharedScript(e, files = files)
+                    if (consent == null) installNow(e, track, files)
                     else InstallAsks.show(consent) {
-                        installSharedScript(e, consent.allow, serviceSeen = consent.notice?.fingerprint, files = files)
+                        installSharedScript(e, consent.allow, serviceSeen = consent.notice?.fingerprint, files = files, had = track.done)
                     }
                 }
 
-                ScriptCatalog.State.UPDATE_AVAILABLE ->
+                ScriptCatalog.State.UPDATE_AVAILABLE -> {
+                    // With nothing to ask, it goes on here and now, as the same download.
+                    var asks = false
+                    var now = false
                     ServiceAsks.before(e.name, code, installed.firstOrNull { it.name == e.name }?.serviceSeen) { seen ->
-                        installSharedScript(e, serviceSeen = seen, files = files)
+                        if (asks) installSharedScript(e, serviceSeen = seen, files = files, had = track.done) else now = true
                     }
+                    asks = true
+                    if (now) installNow(e, track, files)
+                }
 
                 else -> Unit
             }
@@ -845,7 +904,7 @@ class ScriptActions(
      * - [allow]: the user's answers for the access it declares.
      * - [replace]: overwrite your own edits.
      * - [serviceSeen]: the fingerprint of the service lines just read in About this service, if they were.
-     * - [files]: the files it brings ([sharedScriptFiles]). Null downloads them first.
+     * - [files]: the files it brings ([sharedScriptFiles]), [had] bytes of them downloaded just now. Null downloads them first.
      */
     fun installSharedScript(
         e: ScriptCatalog.Entry,
@@ -853,21 +912,49 @@ class ScriptActions(
         replace: Boolean = false,
         serviceSeen: String? = null,
         files: Map<String, String>? = null,
+        had: Long = 0,
     ) {
-        installing(e) {
-            val code = sharedScriptCode(e)
-            val brings = files ?: sharedScriptFiles(e)
-            val update = scripts.byName(e.name) != null
-            // Files turned on in the dialog ask for a folder once it is installed, and stay off until one is picked.
-            val asksFolder = !update && allow[PluginFolders.USES] == true
-            val answers = if (asksFolder) allow + (PluginFolders.USES to false) else allow
-            val s = scriptCatalog.install(e, code, answers, replace, serviceSeen = serviceSeen, files = brings)
-            changes.noFilesWithoutFolder(s.id)
-            if (asksFolder) pickPluginFolder(s)
-            refreshScriptCaches()
-            if (update) notice("Updated ${s.name}.${s.lang.ext} to ${e.version}")
-            else notice("Installed ${s.name}.${s.lang.ext}" + if (e.command) "\nRun it as '${s.name}'" else "", undo = { takeBack(s) })
+        installing(e) { track ->
+            if (files != null) {
+                track.expect(had + scriptCatalog.missingData(e))
+                track.add(had)
+            }
+            installNow(e, track, files ?: sharedScriptFiles(e, track), allow, replace, serviceSeen)
         }
+    }
+
+    /**
+     * [installSharedScript], as the download that [track] counts, with its [files] here. Once it is installed its button is there
+     * again, and its data follows ([PluginDownloads.Track.data]). The message comes when that is ready too, so what it says is installed opens at once.
+     */
+    private suspend fun installNow(
+        e: ScriptCatalog.Entry,
+        track: PluginDownloads.Track,
+        files: Map<String, String>,
+        allow: Map<String, Boolean> = emptyMap(),
+        replace: Boolean = false,
+        serviceSeen: String? = null,
+    ) {
+        val code = sharedScriptCode(e)
+        val data = scriptCatalog.missingData(e)
+        val update = scripts.byName(e.name) != null
+        // Files turned on in the dialog ask for a folder once it is installed, and stay off until one is picked.
+        val asksFolder = !update && allow[PluginFolders.USES] == true
+        val answers = if (asksFolder) allow + (PluginFolders.USES to false) else allow
+        val s = scriptCatalog.install(e, code, answers, replace, serviceSeen = serviceSeen, files = files)
+        changes.noFilesWithoutFolder(s.id)
+        if (asksFolder) pickPluginFolder(s)
+        refreshScriptCaches()
+        _getting.update { it - e.key }
+        val came = track.data(context, s, data)
+        if (came != PluginDownloads.Data.NONE) refreshScriptCaches()
+        val said = PluginDownloads.said(came, s.name, update)?.let { "\n$it" }.orEmpty()
+        if (update) notice("Updated ${s.name}.${s.lang.ext} to ${e.version}$said", error = came == PluginDownloads.Data.FAILED)
+        else notice(
+            "Installed ${s.name}.${s.lang.ext}" + said.ifEmpty { if (e.command) "\nRun it as '${s.name}'" else "" },
+            error = came == PluginDownloads.Data.FAILED,
+            undo = { takeBack(s) },
+        )
     }
 
     /** Undo of an install: deletes [s], unless its place was taken or its code changed since. */

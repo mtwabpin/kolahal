@@ -139,6 +139,29 @@ class PluginPageRuns(
     /** Set up, or Try again after a setup that failed, on the plugin page of [state]. */
     fun setUp(state: PluginPageState) = setup.start(state.script)
 
+    /** Download, Try again or Try now in the bar of the plugin page of [state] that says where its next data is. */
+    fun nextData(state: PluginPageState) = setup.next(state.script)
+
+    /**
+     * The next data of the plugin of [state] is in use now: its page shows it, by its own refresh. One without a refresh is loaded again
+     * only when it was opened without args, as another run with those could do something once more. Any other page shows the data from the next tap on.
+     */
+    fun dataCame(state: PluginPageState) {
+        val now = page(state.script) ?: return
+        val shown = now.page ?: return
+        if (now.busy) return
+        host.io {
+            val s = scripts.byName(now.script)?.takeIf { it.enabled } ?: return@io
+            // Opened by its `@page` line, it has that line's words.
+            val plain = now.args.isEmpty() || now.args == ScriptMeta.page(s.code).orEmpty()
+            host.onMain {
+                if (page(now.script) != now) return@onMain
+                val refresh = shown.refreshTap
+                if (refresh != null) tap(now, refresh) else if (now.under.isEmpty() && plain) again(now.copy(args = ""))
+            }
+        }
+    }
+
     /** Cancel on the plugin page of [state] while its setup goes on. */
     fun cancelSetUp(state: PluginPageState) = setup.cancel(state.script)
 

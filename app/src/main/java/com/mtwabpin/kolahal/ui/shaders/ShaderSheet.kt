@@ -591,7 +591,10 @@ private fun ShaderRest(row: ShaderRow, drawable: Boolean, actions: ShaderActions
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     Column(Modifier.stepsAside().padding(horizontal = SIDE)) {
+        val getting by actions.getting.collectAsStateWithLifecycle()
+        val updating = row.latest?.key in getting
         if (row.origin?.newer == true) FilledTonalButton(
+            enabled = !updating,
             onClick = {
                 if (row.origin.edited) confirmReplace = true
                 else row.latest?.let { actions.install(it) }
@@ -600,7 +603,7 @@ private fun ShaderRest(row: ShaderRow, drawable: Boolean, actions: ShaderActions
             modifier = Modifier
                 .padding(top = 8.dp)
                 .fillMaxWidth(),
-        ) { Text(ShaderPage.update(row)) }
+        ) { Text(if (updating) "Updating" else ShaderPage.update(row)) }
         row.meta.description?.let { Text(it, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 12.dp)) }
         if (row.meta.suits.isNotEmpty()) SuitsRow(row.meta.suits, Modifier.padding(top = 16.dp))
         Spacer(Modifier.height(16.dp))

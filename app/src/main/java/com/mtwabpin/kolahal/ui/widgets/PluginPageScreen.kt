@@ -96,6 +96,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mtwabpin.kolahal.R
+import com.mtwabpin.kolahal.script.ComingData
 import com.mtwabpin.kolahal.terminal.CardMenu
 import com.mtwabpin.kolahal.terminal.GuiScreens
 import com.mtwabpin.kolahal.terminal.Navigation
@@ -109,6 +110,7 @@ import com.mtwabpin.kolahal.ui.ActionMenu
 import com.mtwabpin.kolahal.ui.ActionSheet
 import com.mtwabpin.kolahal.ui.BackButton
 import com.mtwabpin.kolahal.ui.ChangesInPlace
+import com.mtwabpin.kolahal.ui.ComingBar
 import com.mtwabpin.kolahal.ui.ConnectedChoices
 import com.mtwabpin.kolahal.ui.Labeled
 import com.mtwabpin.kolahal.ui.LabeledIconButton
@@ -140,6 +142,8 @@ import com.mtwabpin.kolahal.widgets.WidgetSpec
 import com.mtwabpin.kolahal.widgets.WidgetTap
 import java.text.Normalizer
 import java.time.ZoneId
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 
 /** The test tag of a plugin page's card [index], from 0. */
 internal fun pageCardTag(index: Int) = "plugin-page-card-$index"
@@ -213,7 +217,7 @@ internal object PageSaid {
  *   on, the button that started it shows it in its icon's place, where the thumb is ([PageButtonRow.answering]);
  *   a run any other tap started shows as a wavy line under the top bar, once it has lasted a moment. Quick taps count, as on a
  *   card: a second waits and runs, but one on previous, next or a view does nothing ([TerminalViewModel.pluginPageTap]).
- * - A plugin that was never set up shows that in the middle, with Set up, Cancel or Try again where the buttons go ([PageSetup]).
+ * - A plugin that was never set up shows that in the middle, with Download, Cancel or Try again where the buttons go ([PageSetup]).
  * - A run that ends without a page: on a page still loading, what it wrote to the log takes the
  *   loading indicator's place, and Try again the buttons' ([TerminalViewModel.pluginPageAgain]); on a
  *   page with its cards, a snackbar says its first line (the window's notices).
@@ -280,6 +284,11 @@ private interface PageDoes {
     fun again(state: PluginPageState)
     fun setUp(state: PluginPageState)
     fun cancelSetUp(state: PluginPageState)
+
+    /** Where the next data of the page's plugin is, while it has one to come ([ComingData.flow]). */
+    fun coming(state: PluginPageState): Flow<ComingData?>
+    fun nextData(state: PluginPageState)
+    fun dataCame(state: PluginPageState)
     fun leave(state: PluginPageState?)
 }
 
@@ -289,6 +298,9 @@ private class WindowPageDoes(private val vm: TerminalViewModel, private val clos
     override fun again(state: PluginPageState) = vm.pluginPageAgain(state)
     override fun setUp(state: PluginPageState) = vm.pluginPageSetUp(state)
     override fun cancelSetUp(state: PluginPageState) = vm.pluginPageCancelSetUp(state)
+    override fun coming(state: PluginPageState) = vm.pluginPageComing(state)
+    override fun nextData(state: PluginPageState) = vm.pluginPageNextData(state)
+    override fun dataCame(state: PluginPageState) = vm.pluginPageDataCame(state)
     override fun leave(state: PluginPageState?) {
         if (vm.leavePluginPage(state)) close()
     }
@@ -300,6 +312,9 @@ private object NoPageDoes : PageDoes {
     override fun again(state: PluginPageState) = Unit
     override fun setUp(state: PluginPageState) = Unit
     override fun cancelSetUp(state: PluginPageState) = Unit
+    override fun coming(state: PluginPageState) = emptyFlow<ComingData?>()
+    override fun nextData(state: PluginPageState) = Unit
+    override fun dataCame(state: PluginPageState) = Unit
     override fun leave(state: PluginPageState?) = Unit
 }
 
@@ -316,6 +331,15 @@ private fun PluginPageBody(does: PageDoes, state: PluginPageState?, plugin: Stri
     val shownSetup = lastShown(setup)
     val page = state?.page?.takeIf { setup == null }
     val busy = state?.busy == true
+    // The next data of a plugin that goes on with what it has: a bar under the title says where it is. Once it is in use, the page shows it.
+    val coming by remember(does, state?.script) { if (state == null) emptyFlow() else does.coming(state) }.collectAsStateWithLifecycle(null)
+    val shownComing = lastShown(coming)
+    var came by remember { mutableStateOf(false) }
+    LaunchedEffect(coming) {
+        if (coming == null && came && state != null) does.dataCame(state)
+        // Whatever it said last: a small one is done before the bar says that it goes on.
+        came = coming != null
+    }
     // The tap of the button whose run is on: that button shows the run in its icon's place
     // ([PageButtonRow.answering]), where the thumb is. Any other tap (a card, a row, Refresh, a view, a
     // swipe) leaves it to the wavy line under the top bar. It is forgotten once no run is on.
@@ -449,11 +473,14 @@ private fun PluginPageBody(does: PageDoes, state: PluginPageState?, plugin: Stri
                 AnimatedVisibility(views != null, enter = openIn(), exit = closeOut(), label = "views") {
                     shownViews?.let { PageViews(it, onTap) }
                 }
+                AnimatedVisibility(page != null && coming != null, enter = openIn(), exit = closeOut(), label = "coming") {
+                    shownComing?.let { PageComing(it) { if (state != null) does.nextData(state) } }
+                }
             }
         },
         bottomBar = {
             when {
-                setup != null && state != null -> SetupButton(setup.stage, onSetUp = {
+                setup != null && state != null -> SetupButton(setup, onSetUp = {
                     asked = true
                     does.setUp(state)
                 }, onCancel = { does.cancelSetUp(state) })
@@ -766,6 +793,22 @@ internal fun PageViews(views: List<PageView>, onTap: (WidgetTap) -> Unit) {
     }
 }
 
+/** Where the plugin's next data is, under the page's title and its views, as wide as the cards. */
+@Composable
+private fun PageComing(data: ComingData, onStart: () -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(TopAppBarDefaults.windowInsets.only(WindowInsetsSides.Horizontal)),
+            contentAlignment = Alignment.TopCenter,
+        ) { ComingBar(data, Modifier.widthIn(max = PAGE_WIDTH).padding(start = TITLE, end = TITLE, bottom = 12.dp), onStart) }
+    }
+}
+
+/** Where the page's title begins. */
+private val TITLE = 16.dp
+
 /**
  * The line under the title of [page], which [state] shows: the [plugin]'s title and the page's
  * subtitle ([PluginOwner.subtitle]), then, once the page is old ([PageAge.old]), when it was shown, as
@@ -813,6 +856,7 @@ internal const val PAGE_SETUP_TAG = "plugin-page-setup"
 /** The words of a plugin's setup on its page. Pure. */
 internal object SetupWords {
     const val SET_UP = "Set up"
+    const val DOWNLOAD = "Download"
     const val CANCEL = "Cancel"
     const val TRY_AGAIN = "Try again"
     const val STARTING = "Starting"
@@ -833,9 +877,9 @@ internal object SetupWords {
         SetupShown.Stage.DONE -> null
     }
 
-    /** The one button of the page, or null for none. */
-    fun button(stage: SetupShown.Stage): String? = when (stage) {
-        SetupShown.Stage.ASK -> SET_UP
+    /** The one button of the page, or null for none: Download under how much that is, Set up when there is nothing to download any more. */
+    fun button(setup: SetupShown): String? = when (setup.stage) {
+        SetupShown.Stage.ASK -> if (setup.bytes > 0) DOWNLOAD else SET_UP
         SetupShown.Stage.WORKING -> CANCEL
         SetupShown.Stage.FAILED -> TRY_AGAIN
         SetupShown.Stage.DONE -> null
@@ -885,6 +929,12 @@ private fun PageSetup(setup: SetupShown, plugin: String, padding: PaddingValues)
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
+            if (setup.amount.isNotEmpty()) Text(
+                setup.amount,
+                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
             if (setup.stage == SetupShown.Stage.WORKING) {
                 Spacer(Modifier.height(24.dp))
                 val wide = Modifier.widthIn(max = SETUP_PROGRESS).fillMaxWidth()
@@ -902,18 +952,18 @@ private fun PageSetup(setup: SetupShown, plugin: String, padding: PaddingValues)
 private val SETUP_ICON = 48.dp
 private val SETUP_PROGRESS = 320.dp
 
-/** The one button of a page that shows a setup, in the place and the size of a page's own ([PageButtons]): filled for Set up and Try again, tonal for Cancel. */
+/** The one button of a page that shows a setup, in the place and the size of a page's own ([PageButtons]): filled for Download and Try again, tonal for Cancel. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun SetupButton(stage: SetupShown.Stage, onSetUp: () -> Unit, onCancel: () -> Unit) {
-    val label = SetupWords.button(stage) ?: return
+private fun SetupButton(setup: SetupShown, onSetUp: () -> Unit, onCancel: () -> Unit) {
+    val label = SetupWords.button(setup) ?: return
     val size = ButtonDefaults.MediumContainerHeight
     val modifier = Modifier.fillMaxWidth().heightIn(min = size).testTag(pageButtonTag(0))
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth().windowInsetsPadding(BottomAppBarDefaults.windowInsets), contentAlignment = Alignment.TopCenter) {
             Box(Modifier.widthIn(max = PAGE_WIDTH).padding(horizontal = PageButtonRow.SIDE_DP.dp, vertical = PageButtonRow.BAR_DP.dp)) {
                 val text: @Composable () -> Unit = { Text(label, style = ButtonDefaults.textStyleFor(size)) }
-                if (stage == SetupShown.Stage.WORKING) FilledTonalButton(onCancel, shapes = ButtonDefaults.shapesFor(size), modifier = modifier) { text() }
+                if (setup.stage == SetupShown.Stage.WORKING) FilledTonalButton(onCancel, shapes = ButtonDefaults.shapesFor(size), modifier = modifier) { text() }
                 else Button(onSetUp, shapes = ButtonDefaults.shapesFor(size), modifier = modifier) { text() }
             }
         }

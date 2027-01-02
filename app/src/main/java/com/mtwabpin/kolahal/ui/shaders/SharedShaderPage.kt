@@ -53,6 +53,7 @@ internal fun SharedShaderPage(
     val files by Shaders.version.collectAsStateWithLifecycle()
     val settings by actions.settings.collectAsStateWithLifecycle()
     val problems by actions.problems.collectAsStateWithLifecycle()
+    val getting by actions.getting.collectAsStateWithLifecycle()
     val on = remember(settings, files) { actions.inUse() } == e.name
     val problem = problems[e.name]
     var confirmReplace by remember(e.key) { mutableStateOf(false) }
@@ -86,6 +87,7 @@ internal fun SharedShaderPage(
                 onUpdate = { actions.install(e) },
                 onReplace = { confirmReplace = true },
                 onUninstall = onUninstall,
+                busy = e.key in getting,
                 installed = {
                     if (on) OutlinedButton(
                         shapes = ButtonDefaults.shapes(),

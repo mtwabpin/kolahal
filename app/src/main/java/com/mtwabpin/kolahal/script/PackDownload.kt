@@ -20,22 +20,32 @@ internal object PackDownload {
      * others, and so does canceling.
      * - [here] gives the text there is of a file already, on the phone or downloaded a moment ago, or null. It counts only when
      *   it is the one the list has ([isOf]), so an update downloads what changed.
+     * - [coming] is told how many bytes are downloaded in all, before the first one is.
      * - [fetch] downloads a file and checks it against the list. It is ended by an interrupt of its thread.
      */
-    suspend fun all(files: List<PackFile>, here: (PackFile) -> String?, fetch: (PackFile) -> String): Map<String, String> = coroutineScope {
-        // As many workers as downloads at a time, each taking the next file. When one fails, none is left waiting to begin.
+    suspend fun all(files: List<PackFile>, here: (PackFile) -> String?, coming: (Long) -> Unit = {}, fetch: (PackFile) -> String): Map<String, String> {
+        val kept = each(files) { f -> here(f)?.takeIf { isOf(f, it) } }
+        val missing = files.filterIndexed { i, _ -> kept[i] == null }
+        coming(missing.sumOf { it.size })
+        val fetched = missing.zip(each(missing, fetch)).toMap()
+        return files.withIndex().associate { (i, f) -> f.name to (kept[i] ?: fetched.getValue(f)) }
+    }
+
+    /** What [work] gives for each of [files], in their order. As many workers as downloads at a time, each taking the next file: when one fails, none is left waiting to begin. */
+    private suspend fun <T> each(files: List<PackFile>, work: (PackFile) -> T): List<T> = coroutineScope {
         val next = AtomicInteger()
-        val texts = arrayOfNulls<String>(files.size)
+        val done = arrayOfNulls<Any?>(files.size)
         List(minOf(AT_ONCE, files.size)) {
             async(Dispatchers.IO) {
                 while (true) {
                     val i = next.getAndIncrement()
                     val file = files.getOrNull(i) ?: break
-                    texts[i] = runInterruptible { here(file)?.takeIf { isOf(file, it) } ?: fetch(file) }
+                    done[i] = runInterruptible { work(file) }
                 }
             }
         }.awaitAll()
-        files.indices.associate { files[it].name to texts[it]!! }
+        @Suppress("UNCHECKED_CAST")
+        done.map { it as T }
     }
 
     /** Whether [text] is the file [file] as the list has it. */

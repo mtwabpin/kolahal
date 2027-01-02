@@ -142,7 +142,7 @@ internal object SetupRun {
             val now = SystemClock.elapsedRealtime()
             if (now - said >= STEP_MS) {
                 said = now
-                PluginDataFiles.setStep(ctx, id, SetupStep(SetupStep.DOWNLOADING, got.toDouble().coerceAtMost(total), total))
+                PluginDataFiles.setStep(ctx, id, SetupStep(SetupStep.DOWNLOADING, got.toDouble().coerceAtMost(total), total, bytes = true))
             }
         }
     }

@@ -18,6 +18,7 @@ import com.mtwabpin.kolahal.shader.SharedShader
 import com.mtwabpin.kolahal.shader.SharedShaders
 import kotlinx.coroutines.runBlocking
 import okhttp3.Request
+import okio.Buffer
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
@@ -352,8 +353,8 @@ class ScriptCatalog(private val context: Context) {
     /** Downloads [e]'s file from its source and checks it against the list. Throws when it doesn't match (the list changed, so refresh it). */
     fun download(e: Entry): String = download(e, e.path, e.sha256, MAX_SCRIPT, "script")
 
-    /** Downloads the file [f] that [e] brings, as [download] does [e]'s own file. */
-    fun download(e: Entry, f: PackFile): String = download(e, f.path, f.sha256, f.size, "plugin")
+    /** Downloads the file [f] that [e] brings, as [download] does [e]'s own file. [going] is told how many bytes there are more each time. */
+    fun download(e: Entry, f: PackFile, going: (Int) -> Unit = {}): String = checked(get(address(e, f.path), f.size, going), f.sha256, e.name, "plugin")
 
     /** The bytes of [p], a picture of [e]: kept in the cache directory ([KeptPictures]), or downloaded and checked against the list. */
     fun picture(e: Entry, p: CatalogPicture): ByteArray = KeptPictures(File(context.cacheDir, KeptPictures.DIR)).bytes(p) {
@@ -365,15 +366,27 @@ class ScriptCatalog(private val context: Context) {
     /**
      * The text of every file that [e] brings, by name: all of them, or it throws ([PackDownload]). A file that the plugin has on
      * the phone as the list has it isn't downloaded again, nor is one that [here] gives. [code] is its main file, from [download]:
-     * when that names other files than the list, nothing is downloaded, as [install] would refuse them all.
+     * when that names other files than the list, nothing is downloaded, as [install] would refuse them all. [track] counts what comes,
+     * with the data that the setup downloads after it ([missingData]).
      */
-    suspend fun files(e: Entry, code: String, here: (PackFile) -> String? = { null }): Map<String, String> {
+    internal suspend fun files(e: Entry, code: String, track: PluginDownloads.Track? = null, here: (PackFile) -> String? = { null }): Map<String, String> {
         if (!namesFilesOf(e, code)) throw IllegalStateException(mismatch(e))
-        return PackDownload.all(e.files, { here(it) ?: PluginPack.text(context, e.name, it.name) }) { download(e, it) }
+        return PackDownload.all(
+            e.files,
+            { here(it) ?: PluginPack.text(context, e.name, it.name) },
+            coming = { track?.expect(it + missingData(e)) },
+        ) { f -> download(e, f) { track?.add(it.toLong()) } }
+    }
+
+    /** How many bytes of the data files of [e] this phone doesn't have yet. */
+    internal fun missingData(e: Entry): Long {
+        val id = ScriptRepository.get(context).byName(e.name)?.id
+        val files = dataFiles(e)
+        return (if (id == null) files.distinctBy { it.sha256 } else PluginDataFiles.missing(context, id, files)).sumOf { it.size }
     }
 
     /** [files], for a thread of its own. An interrupt of it ends the downloads. */
-    fun downloadFiles(e: Entry, code: String): Map<String, String> = runBlocking { files(e, code) }
+    internal fun downloadFiles(e: Entry, code: String): Map<String, String> = runBlocking { files(e, code) }
 
     /** The data files of [e] as the phone keeps them, each with the address its setup downloads it from. */
     internal fun dataFiles(e: Entry): List<DataFile> = e.data.map { DataFile(it.name, it.size, it.sha256, address(e, it.path)) }
@@ -688,21 +701,30 @@ class ScriptCatalog(private val context: Context) {
             ?: throw IOException("the list no longer has the $file you installed")
 
     /** Downloads [url], at most [max] bytes, over https only ([request]). An address that doesn't exist throws [ScriptSources.Missing]. */
-    private fun get(url: String, max: Long): ByteArray {
-        reader?.let { return it(url) }
+    private fun get(url: String, max: Long, going: (Int) -> Unit = {}): ByteArray {
+        reader?.let { read -> return read(url).also { going(it.size) } }
         val request = request(url)
         Net.client.newCall(request).execute().use { resp ->
             if (!resp.isSuccessful) {
                 val why = "HTTP ${resp.code} from ${request.url.host}"
                 throw if (ScriptSources.missing(resp.code)) ScriptSources.Missing(why) else IOException(why)
             }
-            val bytes = resp.peekBody(max + 1).bytes()
+            val source = resp.body.source()
+            val bytes = Buffer()
+            while (bytes.size <= max) {
+                val more = source.read(bytes, READ)
+                if (more < 0) break
+                going(more.toInt())
+            }
             if (bytes.size > max) throw IOException("${request.url.encodedPath} is too large")
-            return bytes
+            return bytes.readByteArray()
         }
     }
 
     companion object {
+        /** How many bytes of a download are read at once, at most. */
+        private const val READ = 64L * 1024
+
         /** kolahal-scripts' name ([ScriptSources.DEFAULT]). */
         const val SOURCE = "kolahal-scripts"
 

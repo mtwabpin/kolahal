@@ -568,6 +568,7 @@ internal fun GuiHome(
             }
             // Behind the build flag, so R8 removes the updater from the Play build.
             if (BuildConfig.SELF_UPDATE && !preview) UpdateProgressLine()
+            if (!preview) PluginDownloadLine()
             // The search summary, or the `log only` bar: each expands up from the prompt and shrinks back down,
             // as the bands above the prompt do, showing its last text while it goes.
             val motion = MaterialTheme.motionScheme

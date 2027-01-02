@@ -88,6 +88,9 @@ class ShaderActions(
 
     // ---- the list --------------------------------------------------------------------------
 
+    /** The shaders and plugins that are being installed or updated ([ScriptActions.getting]). */
+    val getting: StateFlow<Set<String>> get() = scripts.getting
+
     /** Grows when a setting changes: [inUse] may be another shader then. */
     val settings: StateFlow<Int> get() = config.version
 

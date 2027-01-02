@@ -26,10 +26,17 @@ import kotlinx.coroutines.flow.update
 object PluginData {
     /**
      * How much a plugin keeps: [keys], and [bytes] of keys and values as stored (UTF-8), as its limits count them.
-     * [database]: what its database takes on the phone, 0 without one. [files]: the same for its data files.
+     * [database]: what its database takes on the phone, 0 without one. [files]: the same for the data files it downloaded, and
+     * [made] for the database that its setup made of them.
      */
-    data class Size(val keys: Int, val bytes: Long, val database: Long = 0, val files: Long = 0) {
-        val isNone get() = keys == 0 && database == 0L && files == 0L
+    data class Size(val keys: Int, val bytes: Long, val database: Long = 0, val files: Long = 0, val made: Long = 0) {
+        val isNone get() = keys == 0 && database == 0L && data == 0L
+
+        /** What its setup needs and made. */
+        val data: Long get() = files + made
+
+        /** All of it, in bytes. */
+        val all: Long get() = bytes + database + data
     }
 
     /** The size of [data], counted as the store counts toward its limits ([KvStore.MAX_SCOPE]). */
@@ -39,11 +46,11 @@ object PluginData {
     /** "1 key", "12 keys". */
     fun keys(n: Int): String = if (n == 1) "1 key" else "$n keys"
 
-    /** The sheet's summary: "12 keys · 3 kB", "12 keys · 3 kB · database 1.2 MB", "Database 1.2 MB", or "None". */
+    /** What `plugin data` says: "12 keys · 3 kB", "12 keys · 3 kB · database 1.2 MB", "Database 1.2 MB", or "None". */
     fun summary(size: Size): String {
         val store = if (size.keys == 0) null else "${keys(size.keys)} · ${bytes(size.bytes)}"
         val database = if (size.database == 0L) null else "database ${bytes(size.database)}"
-        val files = if (size.files == 0L) null else "data files ${bytes(size.files)}"
+        val files = if (size.data == 0L) null else "data files ${bytes(size.data)}"
         return listOfNotNull(store, database, files).joinToString(" · ").replaceFirstChar { it.uppercase() }.ifEmpty { NONE }
     }
 
@@ -128,7 +135,10 @@ object PluginData {
      * reading what it keeps, and the size of its own database. Off the main thread.
      */
     fun size(context: Context, script: Script): Size =
-        store(context, script).size().let { (keys, bytes) -> Size(keys, bytes, PluginDb.bytes(context, script.id), PluginDataFiles.bytes(context, script.id)) }
+        store(context, script).size().let { (keys, bytes) -> 
+            val data = PluginDataFiles.bytes(context, script.id)
+            Size(keys, bytes, PluginDb.bytes(context, script.id), data.files, data.made)
+        }
 
     /** What [script] keeps, sorted by key. Off the main thread: it reads the database. */
     fun read(context: Context, script: Script): Map<String, String> = store(context, script).all()

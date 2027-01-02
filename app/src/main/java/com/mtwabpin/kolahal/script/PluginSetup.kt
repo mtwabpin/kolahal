@@ -15,6 +15,7 @@ internal data class DataFile(val name: String, val size: Long, val sha256: Strin
  * - [failed]: why the last one didn't. While one goes on, it is what there is to say if its process ends in the middle ([PluginSetup.DIED]).
  * - [of]: the version in the plugin list that [wanted] is from ([ScriptCatalog.Entry.stamp]). Null for files that came another way.
  * - [auto]: the plugin ran before an update that brought its first setup, so that one starts by itself.
+ * - [again]: when you asked for the data files anew ([PluginDataFiles.again]), in milliseconds since 1970: those older than that are downloaded again.
  * - [lost]: a file of [current] is gone from the phone. Not kept: [PluginDataFiles.state] looks.
  */
 internal data class SetupState(
@@ -24,6 +25,7 @@ internal data class SetupState(
     val failed: Failure? = null,
     val of: String? = null,
     val auto: Boolean = false,
+    val again: Long? = null,
     val lost: Boolean = false,
 ) {
     /**
@@ -39,6 +41,7 @@ internal data class SetupState(
         failed?.let { put("failed", mapOf("stamp" to it.stamp, "text" to it.text, "at" to it.at, "deaths" to it.deaths, "said" to it.said)) }
         of?.let { put("of", it) }
         if (auto) put("auto", true)
+        again?.let { put("again", it) }
     })
 
     companion object {
@@ -64,7 +67,7 @@ internal data class SetupState(
             val failed = (m["failed"] as? Map<*, *>)?.let {
                 Failure(it["stamp"].toString(), it["text"].toString(), (it["at"] as? Number)?.toLong() ?: 0, (it["deaths"] as? Number)?.toInt() ?: 0, it["said"] == true)
             }
-            return SetupState(files("wanted"), files("current"), m["done"]?.toString(), failed, m["of"]?.toString(), m["auto"] == true)
+            return SetupState(files("wanted"), files("current"), m["done"]?.toString(), failed, m["of"]?.toString(), m["auto"] == true, (m["again"] as? Number)?.toLong())
         }
     }
 }
@@ -72,7 +75,7 @@ internal data class SetupState(
 /**
  * When a plugin has to be set up: one with an `@data` or an `@setup` line ([ScriptMeta.data], [ScriptMeta.setup]). Pure.
  * - It is due when it was never set up on this phone, when a data file of it changed, and when the number on its `@setup`
- *   line did: the [stamp] of the last setup is another one. And when a file it was made from is gone.
+ *   line did: the [stamp] of the last setup is another one. And when a file it was made from is gone, or you asked for the files anew.
  * - It is [blocked] while it was never set up: nothing of it runs. One that was set up before goes on with the data it
  *   has until the next setup has ended well.
  */
@@ -88,7 +91,7 @@ internal object PluginSetup {
     /** Whether a plugin with this header is set up at all. */
     fun needed(p: ScriptMeta.Parsed): Boolean = p.setup != null || p.data.isNotEmpty()
 
-    fun due(p: ScriptMeta.Parsed, state: SetupState): Boolean = needed(p) && (state.done != stamp(p, state) || state.lost)
+    fun due(p: ScriptMeta.Parsed, state: SetupState): Boolean = needed(p) && (state.done != stamp(p, state) || state.lost || state.again != null)
 
     fun blocked(p: ScriptMeta.Parsed, state: SetupState): Boolean = needed(p) && state.done == null
 
@@ -125,9 +128,6 @@ internal object PluginSetup {
         "$title couldn't be set up\nThe plugin process ended $DEATHS times during the setup\nKolahal tries again once a day at most\n" +
             if (blocked) "'gui $name' sets it up now" else "Until then it goes on with the data it has"
 
-    /** A first setup that downloads less than this starts when the page opens, without asking. */
-    const val ASKS_FROM = 5L * 1000 * 1000
-
     private const val AGAIN_MS = 6 * 60 * 60_000L
 
     /** After so many setups in a row that ended with their process, the next starts by itself only a day later. */
@@ -142,8 +142,11 @@ internal object PluginSetup {
     const val MISMATCH_HINT = "Update the plugin, or check your internet connection"
 }
 
-/** One step of a setup that goes on, as the plugin's page shows it: what it does, and how much of it is [done] of [total], if that is known. */
-internal data class SetupStep(val text: String, val done: Double? = null, val total: Double? = null) {
+/**
+ * One step of a setup that goes on, as the plugin's page shows it: what it does, and how much of it is [done] of [total], if that is known.
+ * [bytes]: it is the download of the data files, and those two are bytes.
+ */
+internal data class SetupStep(val text: String, val done: Double? = null, val total: Double? = null, val bytes: Boolean = false) {
     /** From 0 to 1, or null when it isn't known. */
     val share: Float? get() = if (done == null || total == null || total <= 0) null else (done / total).coerceIn(0.0, 1.0).toFloat()
 
@@ -151,6 +154,7 @@ internal data class SetupStep(val text: String, val done: Double? = null, val to
         put("text", text)
         done?.let { put("done", it) }
         total?.let { put("total", it) }
+        if (bytes) put("bytes", true)
     })
 
     companion object {
@@ -160,7 +164,7 @@ internal data class SetupStep(val text: String, val done: Double? = null, val to
         /** What [encode] wrote, or null when it can't be read, as in the moment it is being written. */
         fun decode(text: String): SetupStep? {
             val m = runCatching { Json.parse(text) as? Map<*, *> }.getOrNull() ?: return null
-            return SetupStep(m["text"]?.toString() ?: return null, (m["done"] as? Number)?.toDouble(), (m["total"] as? Number)?.toDouble())
+            return SetupStep(m["text"]?.toString() ?: return null, (m["done"] as? Number)?.toDouble(), (m["total"] as? Number)?.toDouble(), m["bytes"] == true)
         }
 
         /** What `setup.step(text, done?, total?)` says. [text] is one plain line already. Throws with what to write instead. */
