@@ -1,0 +1,10 @@
+What's new:
+• A bar shows how far a plugin's download is when you install or update it.
+• Get plugins says how large a plugin's download is.
+
+Changed:
+• Plugins download their data on any connection. They no longer wait for Wi-Fi.
+• A plugin's Stored data page shows what takes up space, and can download its files again.
+
+Fixed:
+• Learn could wait for its new lessons without end, with no way to start the download.
