@@ -1,0 +1,4 @@
+What's new:
+• Learn can read its lessons for grades 1 and 2 aloud. Tap the speaker button in a lesson. It uses your phone's own English voice and works offline.
+
+Learn is a plugin with 500+ lessons, from counting to engineering. To get it, open the Plugins tab, tap Add plugin, then Get plugins. It needs Android 11.
